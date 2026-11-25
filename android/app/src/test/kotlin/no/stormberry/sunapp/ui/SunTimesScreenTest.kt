@@ -2,6 +2,8 @@ package no.stormberry.sunapp.ui
 
 import no.stormberry.sunapp.data.Place
 import no.stormberry.sunapp.solar.DayKind
+import no.stormberry.sunapp.solar.computeSunTimes
+import no.stormberry.sunapp.solar.resolveZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -86,7 +88,8 @@ class SunTimesScreenTest {
     fun `a missing instant renders as a dash rather than an epoch`() {
         // The failure this guards against is the one the solar layer's KDoc warns
         // about: a null event turned into 0L and printed as 1970-01-01.
-        assertEquals("—", formatClock(null, ZoneId.of("Europe/Oslo")))
+        // An en dash (U+2013), as on the home screen widgets, never an em dash (1.1.9).
+        assertEquals("\u2013", formatClock(null, ZoneId.of("Europe/Oslo")))
     }
 
     @Test

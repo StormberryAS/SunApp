@@ -94,7 +94,7 @@ class FooterTest {
     }
 
     @Test
-    fun `the footer credits only third-party projects and data, and NOTICE documents every credit and what was left out`() {
+    fun `the footer credits only third-party projects and data, NOTICE documents every credit and what was left out, and the APK carries NOTICE`() {
         // Marcos, 2026-10-24: icons, programming languages, platform libraries and the font
         // are credited in NOTICE and the README, not in the footer.
         val footer = FooterTargets.all.joinToString("\n")
@@ -126,6 +126,22 @@ class FooterTest {
         for (url in noticeUrls) {
             assertTrue(url, text.contains(url))
         }
+        // D20 (Marcos, 2026-11-21): the APK and the Play bundle carry NOTICE as assets/legal/NOTICE,
+        // copied from the repository at build time by copyNotice, which preBuild runs before these
+        // tests; the folder is a main assets folder, so the file is packed. Missing, stale or
+        // without the disclaimer is a failure, never a skip.
+        val gradle = repoFile("android/app/build.gradle.kts")
+        assertTrue("android/app/build.gradle.kts not reachable from the test's working directory", gradle != null)
+        val kts = gradle!!.readText()
+        assertTrue(kts.contains("val cityAssetsDir = layout.buildDirectory.dir(\"generated/assets/cities\")"))
+        assertTrue(kts.contains("sourceSets[\"main\"].assets.directories.add(cityAssetsDir.get().asFile.absolutePath)"))
+        assertTrue(kts.contains("val copyNotice by tasks.registering(Copy::class)"))
+        assertTrue(kts.contains("into(cityAssetsDir.map { it.dir(\"legal\") })"))
+        assertTrue(kts.contains("tasks.named(\"preBuild\") { dependsOn(copyCityData, copyNotice) }"))
+        val asset = repoFile("android/app/build/generated/assets/cities/legal/NOTICE")
+        assertTrue("assets/legal/NOTICE was not copied into the app's assets", asset != null)
+        assertTrue("assets/legal/NOTICE differs from the repository's NOTICE", asset!!.readBytes().contentEquals(notice.readBytes()))
+        assertTrue("assets/legal/NOTICE lacks the SunCalc disclaimer", asset.readText().contains("IN NO EVENT SHALL"))
         // The README names them too, so a reader of either finds the full list.
         val readme = repoFile("README.md")
         assumeTrue("README.md not reachable from the test's working directory", readme != null)
@@ -185,10 +201,10 @@ class FooterTest {
         // The app's two lines, pinned as approved.
         val appPrivacy = "Your places and alarms never leave this device. Disconnect and try it."
         val appPermissions = "Alarm permissions only. No internet. No tracking."
-        assertTrue(appPrivacy, kt.contains("const val PRIVACY_ALARMS = \"$appPrivacy\""))
-        assertTrue(appPermissions, kt.contains("const val PERMISSIONS_ALARMS = \"$appPermissions\""))
-        assertEquals(appPrivacy, FooterLines.PRIVACY_ALARMS)
-        assertEquals(appPermissions, FooterLines.PERMISSIONS_ALARMS)
+        assertTrue(appPrivacy, kt.contains("const val PRIVACY_LINE = \"$appPrivacy\""))
+        assertTrue(appPermissions, kt.contains("const val PERMISSIONS_LINE = \"$appPermissions\""))
+        assertEquals(appPrivacy, FooterLines.PRIVACY_LINE)
+        assertEquals(appPermissions, FooterLines.PERMISSIONS_LINE)
 
         // The page's two lines, approved as written.
         val webPrivacy = "Your places never leave this browser."
@@ -208,24 +224,6 @@ class FooterTest {
         for (line in shared) {
             assertTrue("a shared line is missing from Footer.kt", line != null)
             assertTrue("the page footer lacks the app's line: $line", paragraphs.contains(line!!) || footer.contains(line))
-        }
-    }
-
-    /**
-     * The Google Play edition has no alarms and declares no permissions, so its two lines say that
-     * (DRAFT wording until Marcos approves it). The sovereign lines are pinned above and in the
-     * website test.
-     */
-    @Test
-    fun `the Play edition's footer lines are true of an app with no alarms and no permissions`() {
-        assertEquals("Your places never leave this device. Disconnect and try it.", FooterLines.PRIVACY_PLAY)
-        assertEquals("No permissions. No internet. No tracking.", FooterLines.PERMISSIONS_PLAY)
-        for (line in listOf(FooterLines.PRIVACY_PLAY, FooterLines.PERMISSIONS_PLAY)) {
-            assertFalse(line, line.contains("alarm", ignoreCase = true))
-        }
-        for (line in listOf(FooterLines.PRIVACY_PLAY, FooterLines.PERMISSIONS_PLAY)) {
-            assertFalse(line, line.contains('\u2014'))
-            assertFalse(line, line.contains("--"))
         }
     }
 

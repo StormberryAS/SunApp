@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import no.stormberry.sunapp.Edition
 import no.stormberry.sunapp.ui.components.Notice
 
 /**
@@ -62,8 +61,14 @@ import no.stormberry.sunapp.ui.components.Notice
  *
  * Deliberately starts at 1 rather than 0: 0 is the value a fresh install reads back from
  * SharedPreferences when the key is absent, so it has to mean "seen nothing".
+ *
+ * 2 since 2.0.0. The Google Play edition of 1.1.7 and 1.1.8 showed this notice as version 1
+ * without the point on alarms, because that edition had none. 2.0.0 gives Play the alarms, so a
+ * Play user who accepted version 1 must read that an alarm is best effort before setting one.
+ * The notice cannot tell the editions apart (no edition switch is left), so Zapstore users see it
+ * once more as well; that is the accepted cost.
  */
-const val FIRST_RUN_NOTICE_VERSION = 1
+const val FIRST_RUN_NOTICE_VERSION = 2
 
 /**
  * The whole decision behind showing the dialog, as a function of two integers.
@@ -131,22 +136,19 @@ fun FirstRunNotice(onDismiss: () -> Unit) {
                         "published astronomical algorithms. The figures are calculated, not " +
                         "measured. Check anything important against an official source.",
                 )
-                // The Google Play edition has no alarms, so it has nothing to say about them.
-                if (Edition.ALARMS) {
-                    Spacer(Modifier.height(16.dp))
-                    Notice(
-                        // The point that matters most gets the treatment the permission sheet
-                        // gives a blocking gap, because this is the one that can cost somebody a
-                        // flight rather than a few seconds of sunrise.
-                        title = "Alarms are best effort",
-                        body = "Android may delay or cancel an alarm when the device is off, out " +
-                            "of battery, in a restricted power mode, or when the manufacturer " +
-                            "force-stops the app. Samsung and Xiaomi are among the manufacturers " +
-                            "known to do this. Do not rely on SunApp as your only alarm for " +
-                            "anything that matters.",
-                        accent = Sun.Orange,
-                    )
-                }
+                Spacer(Modifier.height(16.dp))
+                Notice(
+                    // The point that matters most gets the treatment the permission sheet
+                    // gives a blocking gap, because this is the one that can cost somebody a
+                    // flight rather than a few seconds of sunrise.
+                    title = "Alarms are best effort",
+                    body = "Android may delay or cancel an alarm when the device is off, out " +
+                        "of battery, in a restricted power mode, or when the manufacturer " +
+                        "force-stops the app. Samsung and Xiaomi are among the manufacturers " +
+                        "known to do this. Do not rely on SunApp as your only alarm for " +
+                        "anything that matters.",
+                    accent = Sun.Orange,
+                )
             }
         },
         confirmButton = {

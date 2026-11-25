@@ -1,5 +1,7 @@
 package no.stormberry.sunapp.ui
 
+import no.stormberry.sunapp.widget.TestFiles
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +37,23 @@ class FirstRunNoticeTest {
         // The install has read version 3 on a later APK. This build only knows version 2,
         // and showing an older, shorter notice would be a regression dressed as diligence.
         assertFalse(shouldShowFirstRunNotice(seenVersion = 3, currentVersion = 2))
+    }
+
+    @Test
+    fun `the notice is version 2, so a Play user who read version 1 sees the alarm point`() {
+        // The Google Play edition of 1.1.7 and 1.1.8 showed version 1 without the point on alarms.
+        // 2.0.0 gives Play the alarms, so an install that accepted version 1 must see it again.
+        assertEquals(2, FIRST_RUN_NOTICE_VERSION)
+        assertTrue("fresh install", shouldShowFirstRunNotice(seenVersion = 0))
+        assertTrue("an update from 1.1.7 or 1.1.8", shouldShowFirstRunNotice(seenVersion = 1))
+        assertFalse("already read", shouldShowFirstRunNotice(seenVersion = 2))
+    }
+
+    @Test
+    fun `the alarm point is in every edition, with no edition switch left to hide it`() {
+        val notice = TestFiles.require("${TestFiles.KOTLIN}/ui/FirstRunNotice.kt").readText()
+        assertTrue(notice.contains("title = \"Alarms are best effort\""))
+        assertFalse(notice.contains("Edition"))
     }
 
     @Test

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Text styles of the home screen widgets (1.1.9), shared by the layouts and their previews.
+
+  SHADOW AND CLIPPING. Every widget text has a soft dark shadow (Widget.SunApp.Text). A view group
+  cuts each child's drawing at the child's bounds, and at its padding box with clipToPadding, which
+  cut the shadow at the left and right edge of a text that reaches its view's edge ("Thu 19 Nov",
+  "from 14:19"). The widget layouts therefore set clipChildren and clipToPadding to false on every
+  ViewGroup, the root included, and no text view needs extra size (WidgetLayoutTest checks it).
+
+  NO AUTOSIZE (except the hint). Autosize works per view, so two lines that must match would shrink
+  by different amounts, a ticking Chronometer would change size with its digits, and
+  setTextViewTextSize is ignored while autosize is on. SunWidgets fits every text to the reported
+  widget size instead (TextFit), on every API level, and sets the size in dp. The sizes below are
+  the base sizes: what the picker previews show, and what a render uses until a size is known.
+  Each fits the smallest allowed cell at font scale 1.0.
+
+  values-v26 adds only the Inter font (font resources in RemoteViews need Android 8), and the
+  hint's autosize.
+-->
+<resources>
+
+    <!-- The font. Empty here (the system sans on Android 7); Inter in values-v26. -->
+    <style name="Widget.SunApp.Font" parent="" />
+
+    <!-- One line of widget text: never wraps, tabular digits, ends in an ellipsis rather than clip. -->
+    <style name="Widget.SunApp.Text" parent="Widget.SunApp.Font">
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:textColor">@color/widget_text_primary</item>
+        <!-- A soft dark shadow: the panel is 70 per cent opaque, so a bright wallpaper must not wash the text out (the colours themselves follow the 4.5 to 1 rule in colors.xml). -->
+        <item name="android:shadowColor">@color/widget_text_shadow</item>
+        <item name="android:shadowRadius">3</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+
+    <!-- The small widget's first line ("Sunset", "Sunrise tomorrow", "Always Up"). -->
+    <style name="Widget.SunApp.SmallLabel" parent="Widget.SunApp.Text">
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <!-- The small widget's second line ("15:48", "Sunrise 16 Feb"). -->
+    <style name="Widget.SunApp.SmallValue" parent="Widget.SunApp.Text">
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- Both lines of the medium widget: one size, fitted together. -->
+    <style name="Widget.SunApp.Medium" parent="Widget.SunApp.Text">
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <!-- Every row of the large widget's COMPACT arrangement: one size, fitted together. -->
+    <style name="Widget.SunApp.Compact" parent="Widget.SunApp.Text">
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <!-- Every row of the large widget's TALL and WIDE arrangements: one size, fitted together. -->
+    <style name="Widget.SunApp.Full" parent="Widget.SunApp.Text">
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- The autosize of the hint: none here; values-v26 adds it. -->
+    <style name="Widget.SunApp.HintFit" parent="Widget.SunApp.Font" />
+
+    <!--
+      The text a widget shows until its first render, "Open SunApp once to start the widget."
+      Fills the widget, centred, up to three lines.
+    -->
+    <style name="Widget.SunApp.Hint" parent="Widget.SunApp.HintFit">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">3</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:shadowColor">@color/widget_text_shadow</item>
+        <item name="android:shadowRadius">3</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+</resources>

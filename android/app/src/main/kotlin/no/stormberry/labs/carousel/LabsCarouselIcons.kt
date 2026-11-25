@@ -28,6 +28,7 @@ internal fun labsSwitcherIcon(slug: String): Int = when (slug) {
     "star" -> R.drawable.labs_switcher_star
     "sun" -> R.drawable.labs_switcher_sun
     "tide" -> R.drawable.labs_switcher_tide
+    "twinlit" -> R.drawable.labs_switcher_twinlit
     "username" -> R.drawable.labs_switcher_username
     "weather" -> R.drawable.labs_switcher_weather
     else -> 0

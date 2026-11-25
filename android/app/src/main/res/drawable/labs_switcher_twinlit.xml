@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Twinlit card of the Labs carousel: the launcher icon as a rounded tile, 32 dp, the same tile as
+     switcher-icons/twinlit.svg (sha256 4e8de6c1767a1443beadf8fc16b2ca07e004ebec67ce01fd970f1a14aa9dd387).
+     Copied from Twinlit's res/drawable/labs_switcher_twinlit.xml, because svg2vd.py does not read clip-path.
+     Do not edit: change the SVG and Twinlit's tile together. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group android:translateX="-18" android:translateY="-18">
+        <clip-path android:pathData="M33.84,18H74.16A15.84,15.84 0 0,1 90,33.84V74.16A15.84,15.84 0 0,1 74.16,90H33.84A15.84,15.84 0 0,1 18,74.16V33.84A15.84,15.84 0 0,1 33.84,18Z" />
+        <path
+            android:pathData="M0,0H108V108H0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108">
+                    <item android:offset="0" android:color="#FF080C18" />
+                    <item android:offset="0.34" android:color="#FF0D142E" />
+                    <item android:offset="0.6" android:color="#FF3A2410" />
+                    <item android:offset="1" android:color="#FF2A1A0C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M30.78,58.46L26.64,56.95M36.71,50.73L34.18,47.13M46,47.8L46,43.4M55.29,50.73L57.82,47.13M61.22,58.46L65.36,56.95"
+            android:strokeColor="#FFFFD700"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M34.24,61.6L34.26,61.51L34.36,61.1L34.46,60.69L34.59,60.29L34.72,59.9L34.87,59.5L35.04,59.12L35.21,58.74L35.4,58.37L35.61,58L35.82,57.64L36.05,57.29L36.29,56.95L36.54,56.61L36.81,56.29L37.08,55.97L37.37,55.66L37.66,55.37L37.97,55.08L38.29,54.81L38.61,54.54L38.95,54.29L39.29,54.05L39.64,53.82L40,53.61L40.37,53.4L40.74,53.21L41.12,53.04L41.5,52.87L41.9,52.72L42.29,52.59L42.69,52.46L43.1,52.36L43.51,52.26L43.92,52.18L44.33,52.12L44.75,52.07L45.16,52.03L45.58,52.01L46,52L46.42,52.01L46.84,52.03L47.25,52.07L47.67,52.12L48.08,52.18L48.49,52.26L48.9,52.36L49.31,52.46L49.71,52.59L50.1,52.72L50.5,52.87L50.88,53.04L51.26,53.21L51.63,53.4L52,53.61L52.36,53.82L52.71,54.05L53.05,54.29L53.39,54.54L53.71,54.81L54.03,55.08L54.34,55.37L54.63,55.66L54.92,55.97L55.19,56.29L55.46,56.61L55.71,56.95L55.95,57.29L56.18,57.64L56.39,58L56.6,58.37L56.79,58.74L56.96,59.12L57.13,59.5L57.28,59.9L57.41,60.29L57.54,60.69L57.64,61.1L57.74,61.51L57.76,61.6Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="46" android:centerY="58" android:gradientRadius="14">
+                    <item android:offset="0" android:color="#FFFFF7A1" />
+                    <item android:offset="0.55" android:color="#FFFFD700" />
+                    <item android:offset="1" android:color="#FFFFB347" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M25.5,64L82.5,64"
+            android:strokeColor="#FFFFB347"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M38,70L54,70M41.5,75.5L50.5,75.5M44.5,81L47.5,81"
+            android:strokeColor="#FFFFB347"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M68.01,27.06L67.54,27.12L67.08,27.21L66.62,27.32L66.17,27.46L65.72,27.62L65.29,27.8L64.86,28.01L64.45,28.24L64.05,28.49L63.66,28.76L63.29,29.05L62.93,29.35L62.59,29.68L62.27,30.03L61.96,30.39L61.68,30.76L61.42,31.16L61.17,31.56L60.95,31.98L60.75,32.4L60.57,32.84L60.42,33.29L60.29,33.74L60.18,34.2L60.1,34.67L60.04,35.13L60.01,35.6L60,36.08L60.02,36.55L60.06,37.02L60.12,37.49L60.21,37.95L60.33,38.41L60.47,38.86L60.63,39.3L60.81,39.74L61.02,40.16L61.25,40.57L61.5,40.97L61.77,41.36L62.06,41.73L62.37,42.09L62.7,42.43L63.05,42.75L63.41,43.05L63.78,43.33L64.18,43.6L64.58,43.84L65,44.06L65.43,44.26L65.86,44.44L66.31,44.59L66.77,44.72L67.23,44.82L67.69,44.9L68.16,44.96L68.63,44.99L69.1,45L69.57,44.98L70.04,44.94L70.51,44.87L70.97,44.78L71.43,44.67L71.88,44.53L72.33,44.36L72.76,44.18L73.18,43.97L73.6,43.74L73.99,43.49L74.38,43.21L74.75,42.92L75.11,42.61L75.44,42.28L75.77,41.94L76.07,41.57L76.35,41.19L76.61,40.8L76.85,40.4L77.07,39.98L77.27,39.55L77.45,39.11L77.6,38.66L77.25,38.87L76.89,39.05L76.52,39.22L76.14,39.36L75.76,39.49L75.37,39.59L74.98,39.67L74.58,39.74L74.17,39.78L73.77,39.8L73.37,39.8L72.97,39.77L72.56,39.73L72.17,39.66L71.77,39.58L71.38,39.47L71,39.34L70.62,39.19L70.26,39.03L69.9,38.84L69.55,38.63L69.22,38.41L68.89,38.17L68.58,37.91L68.29,37.63L68.01,37.34L67.74,37.04L67.49,36.72L67.26,36.39L67.05,36.05L66.85,35.7L66.68,35.33L66.52,34.96L66.38,34.58L66.27,34.19L66.17,33.8L66.1,33.41L66.04,33.01L66.01,32.6L66,32.2L66.01,31.8L66.04,31.39L66.1,30.99L66.17,30.6L66.27,30.21L66.38,29.82L66.52,29.44L66.68,29.07L66.85,28.7L67.05,28.35L67.26,28.01L67.49,27.68L67.74,27.36Z"
+            android:fillColor="#FFC8D8F0" />
+        <path
+            android:pathData="M50,31.5a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0Z"
+            android:fillColor="#FFC8D8F0" />
+    </group>
+</vector>

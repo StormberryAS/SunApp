@@ -155,6 +155,33 @@ jobs:
           fi
           echo "Verified: permissions match the committed allowlist ($(wc -l < /tmp/actual-permissions.txt) entries)."
 
+      # Since 2.0.0 the Google Play edition is the same app as this APK (the parity rule): the same
+      # manifest and code, with only the package name, the signing and the versionCode changed.
+      # Gradle writes the Play edition's merged manifest without the upload key (the key guards sit
+      # on packageRelease and signReleaseBundle only), and tools/check-play-bundle.sh --manifest
+      # checks it against expected-permissions.txt, the five alarm components, the four widget
+      # receivers and the systemExempted service, with the Play versionCode at 1000 + this APK's.
+      # The upload key never reaches CI; the bundle itself is built and checked on the Dell. The APK
+      # is hashed before and after, so this step cannot change what the steps below attest and
+      # publish.
+      - name: Check the Google Play manifest
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          MERGED=app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          before="$(sha256sum "$APK")"
+          read -r NAME CODE < <(python3 -I -c '
+          import sys, xml.etree.ElementTree as ET
+          r = ET.parse(sys.argv[1]).getroot(); A = "{http://schemas.android.com/apk/res/android}"
+          assert r.get("package") == "no.stormberry.sunapp", r.get("package")
+          print(r.get(A + "versionName"), r.get(A + "versionCode"))' "$MERGED")
+          [[ "$NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::no version in $MERGED"; exit 1; }
+          echo "Sovereign $NAME code $CODE, so Play $NAME code $((1000 + CODE))"
+          ./gradlew --no-daemon -PplayBuild=true :app:processReleaseManifest
+          tools/check-play-bundle.sh --manifest "$MERGED" "$NAME" "$((1000 + CODE))"
+          [ "$(sha256sum "$APK")" = "$before" ] || { echo "::error::the Play manifest step changed the APK"; exit 1; }
+
       - name: Remove keystore
         if: always()
         run: shred -u "$RUNNER_TEMP/release.jks" || rm -f "$RUNNER_TEMP/release.jks"

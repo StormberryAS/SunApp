@@ -46,10 +46,13 @@
       FOREGROUND_SERVICE
           Ringing runs as a foreground service so the system cannot kill the audio
           part-way through.
-      FOREGROUND_SERVICE_MEDIA_PLAYBACK
-          The service type Android 14 and later require for that service. The claim is
-          honest rather than convenient: the alarm tone really is media playback,
-          routed through AudioAttributes USAGE_ALARM and CONTENT_TYPE_SONIFICATION.
+      FOREGROUND_SERVICE_SYSTEM_EXEMPTED
+          The service type Android 14 and later require for that service. From 2.0.0 it is
+          systemExempted, the type the platform offers to apps that hold an exact-alarm
+          permission (USE_EXACT_ALARM above); before 2.0.0 it was mediaPlayback. The tone is
+          still played on AudioAttributes USAGE_ALARM, but an alarm that rings by itself is not
+          media playback that a user starts, so that type did not describe it. Both editions
+          declare the same type.
     -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission
@@ -61,7 +64,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
     <!--
       Removals, not requests. Nothing below is being asked for; each line tells the
@@ -92,9 +95,10 @@
       runtime: no code in this app may call ContextCompat.registerReceiver with
       RECEIVER_NOT_EXPORTED, because on API 26 to 32 that shim registers the receiver
       behind this very permission, and with the permission stripped the receiver would
-      silently receive nothing at all. Nothing in the app registers a receiver at
-      runtime today; both receivers below are manifest-declared, which is what makes
-      the removal safe. Re-check this comment before adding a dynamic registration.
+      silently receive nothing at all. No receiver is registered at runtime today (the
+      home screen widgets' Battery Saver listener was removed in 2.0.0, when the widgets
+      stopped ticking on Android 9 to 11). Re-check this comment before adding a dynamic
+      registration.
     -->
     <permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
@@ -190,9 +194,11 @@
 
         <!--
           The service that actually rings: audio, vibration, auto-silence and the ongoing
-          notification. mediaPlayback is the foreground service type Android 14 and later
-          demand, and it is the honest one: the tone is real media playback, routed through
-          AudioAttributes USAGE_ALARM. There is no "alarm" service type in the platform.
+          notification. systemExempted is the foreground service type Android 14 and later
+          demand for an app that holds an exact-alarm permission, and the one that fits an alarm
+          clock: the ring starts from an alarm the user set, not from a tap on a play button
+          (it was mediaPlayback until 2.0.0). Android 13 and older have no such type and the code
+          passes none there. There is no "alarm" service type in the platform.
 
           directBootAware for the same reason as RingActivity: before the first unlock this
           service is the only thing that can make a noise.
@@ -201,7 +207,7 @@
             android:name=".alarm.AlarmService"
             android:exported="false"
             android:directBootAware="true"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="systemExempted" />
 
         <!--
           The alarm going off, plus the Snooze and Dismiss buttons on its notification.
@@ -243,6 +249,71 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          The home screen widgets (1.1.9): three sizes, each its own provider, all drawn by
+          widget/SunWidgets. NO permission, in either edition: plain RemoteViews, a Chronometer
+          that counts down in the launcher, and two inexact setWindow alarms (RTC for the refresh,
+          RTC_WAKEUP for the handover to the static line before sunrise or sunset), neither exact
+          nor an alarm clock. Not exported: APPWIDGET_UPDATE comes from the system. Not
+          directBootAware: the system updates widgets after the first unlock, when the place is
+          readable. No component name contains "alarm". The two editions share this manifest
+          (since 2.0.0), so both have the widgets.
+        -->
+        <receiver
+            android:name=".widget.SunWidgetSmall"
+            android:exported="false"
+            android:label="@string/widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_small_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SunWidgetMedium"
+            android:exported="false"
+            android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_medium_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SunWidgetLarge"
+            android:exported="false"
+            android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_large_info" />
+        </receiver>
+
+        <!--
+          The widgets' refresh, handover and system events. Disabled until a widget is placed
+          (SunWidgets.setEventReceiver), so with no widget a clock change never starts the app.
+          The four system actions reach a receiver that is not exported because the system sends
+          them; the two alarms are this app's own explicit PendingIntents and need no filter.
+          Separate from SystemEventReceiver; neither depends on the other.
+        -->
+        <receiver
+            android:name=".widget.WidgetEventReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

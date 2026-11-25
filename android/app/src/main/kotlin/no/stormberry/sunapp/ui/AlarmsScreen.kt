@@ -51,6 +51,9 @@ import no.stormberry.sunapp.cities.CityAssets
 import no.stormberry.sunapp.data.AlarmRuleFile
 import no.stormberry.sunapp.data.AlarmStore
 import no.stormberry.sunapp.data.Place
+import no.stormberry.sunapp.data.displayLabel
+import no.stormberry.sunapp.data.displayPlaceName
+import no.stormberry.sunapp.solar.resolveZone
 import no.stormberry.sunapp.ui.components.Notice
 import no.stormberry.sunapp.ui.components.SectionLabel
 import no.stormberry.sunapp.ui.components.SunCard
@@ -223,7 +226,8 @@ fun AlarmsRoot(
             now = now,
             deviceZone = ZoneId.systemDefault(),
             onAdd = { startEditor(newDraft()) },
-            onEdit = { draft = it.toDraft() },
+            onEdit = { draft = it.toDraft(defaultPlace) },
+            currentPlace = defaultPlace,
             onToggle = { rule, enabled ->
                 commit(rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it })
             },
@@ -253,7 +257,7 @@ fun AlarmsRoot(
             title = { Text("Delete this alarm?", color = Sun.TextPrimary) },
             text = {
                 Text(
-                    text = "\"${rule.label}\" will be removed and will not ring again.",
+                    text = "\"${rule.displayLabel(defaultPlace)}\" will be removed and will not ring again.",
                     color = Sun.TextSecondary,
                 )
             },
@@ -277,6 +281,8 @@ fun AlarmsRoot(
 /**
  * The list itself: stateless, so every path through it is reachable from a preview or a test.
  *
+ * @param currentPlace the place the user last looked at, which names the rules of the same place
+ *   typed as coordinates (see `PlaceDisplay.ruleName`).
  * @param nextFires one entry per rule id, null for a rule that is switched off.
  * @param deviceZone the zone the phone is in, which is the zone the fire times are printed
  *   in. See the file KDoc for why that is not the rule's zone.
@@ -294,6 +300,7 @@ fun AlarmsScreen(
     onDelete: (AlarmRule) -> Unit,
     onFixPermissions: () -> Unit,
     modifier: Modifier = Modifier,
+    currentPlace: Place? = null,
 ) {
     Column(
         modifier = modifier
@@ -370,6 +377,7 @@ fun AlarmsScreen(
                     next = nextFires[rule.id],
                     now = now,
                     deviceZone = deviceZone,
+                    currentPlace = currentPlace,
                     onEdit = { onEdit(rule) },
                     onToggle = { onToggle(rule, it) },
                     onDelete = { onDelete(rule) },
@@ -388,6 +396,7 @@ private fun AlarmRow(
     next: Occurrence?,
     now: Instant,
     deviceZone: ZoneId,
+    currentPlace: Place?,
     onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -397,10 +406,10 @@ private fun AlarmRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = "Edit ${rule.label}") { onEdit() },
+                    .clickable(role = Role.Button, onClickLabel = "Edit ${rule.displayLabel(currentPlace)}") { onEdit() },
             ) {
                 Text(
-                    text = rule.label,
+                    text = rule.displayLabel(currentPlace),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (rule.enabled) Sun.TextPrimary else Sun.TextMuted,
                 )
@@ -411,7 +420,7 @@ private fun AlarmRow(
                     color = Sun.TextSecondary,
                 )
                 Text(
-                    text = rule.placeName,
+                    text = rule.displayPlaceName(currentPlace),
                     style = MaterialTheme.typography.bodySmall,
                     color = Sun.TextMuted,
                 )
@@ -423,7 +432,7 @@ private fun AlarmRow(
             )
             Box(
                 modifier = Modifier
-                    .clickable(role = Role.Button, onClickLabel = "Delete ${rule.label}") { onDelete() }
+                    .clickable(role = Role.Button, onClickLabel = "Delete ${rule.displayLabel(currentPlace)}") { onDelete() }
                     .padding(start = 8.dp, top = 12.dp, bottom = 12.dp),
             ) {
                 Text("×", color = Sun.TextMuted, fontSize = 20.sp)
@@ -491,7 +500,7 @@ private fun AlarmRow(
             Notice(
                 title = "No ${anchorLabel(rule.anchor).lowercase(Locale.UK)} " +
                     describeFallbackDay(next.anchorDate, LocalDate.now(resolveZone(rule.zoneId))),
-                body = "The sun does not reach that point at ${rule.placeName} on that date, " +
+                body = "The sun does not reach that point at ${rule.displayPlaceName(currentPlace)} on that date, " +
                     "so this alarm rings at solar noon instead. Open it to see the whole month.",
                 accent = Sun.Orange,
             )

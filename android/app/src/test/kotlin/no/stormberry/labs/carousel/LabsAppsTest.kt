@@ -9,8 +9,8 @@ class LabsAppsTest {
 
     /** Marcos's canonical order, retyped on purpose: changing it must be a deliberate act in two places. */
     private val canonical = listOf(
-        "MetadataScrubber", "CheckLink", "UsernameGenerator", "GDPRLetterBuilder", "SunApp",
-        "MoonApp", "EclipseTracker", "ServiceScheduler", "PhotoTimer", "LunarGarden",
+        "MetadataScrubber", "CheckLink", "UsernameGenerator", "Twinlit", "GDPRLetterBuilder",
+        "SunApp", "MoonApp", "EclipseTracker", "ServiceScheduler", "PhotoTimer", "LunarGarden",
         "PlanetPulse", "StarMap", "TideTracker", "AstroQuiz", "CheapBeer", "SolarFlare",
         "MeteorWatch", "NightModeScheduler", "WeatherWhisper", "EcoCompass",
     )
@@ -22,7 +22,7 @@ class LabsAppsTest {
     @Test fun everyCarouselStartsWithLabsAndEndsWithItsOwnApp() {
         for (current in LabsApp.CANONICAL) {
             val cards = LabsApp.cardsFor(current)
-            assertEquals(21, cards.size)
+            assertEquals(22, cards.size)
             assertEquals(LabsApp.LABS, cards.first())
             assertEquals(current, cards.last())
             assertEquals("each app once", cards.toSet().size, cards.size)
@@ -42,6 +42,7 @@ class LabsAppsTest {
             assertTrue(app.url, Regex("""https://[a-z]+\.stormberry\.as""").matches(app.url))
         }
         assertEquals("https://username.stormberry.as", LabsApp.USERNAME_GENERATOR.url)
+        assertEquals("https://twinlit.stormberry.as", LabsApp.TWINLIT.url)
         assertEquals("https://sun.stormberry.as", LabsApp.SUN_APP.url)
         assertEquals("https://moon.stormberry.as", LabsApp.MOON_APP.url)
         assertEquals("addresses are unique", LabsApp.entries.size, LabsApp.entries.map { it.url }.toSet().size)

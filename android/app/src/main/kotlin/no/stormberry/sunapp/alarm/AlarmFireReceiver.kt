@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import no.stormberry.sunapp.data.Settings
 
 /**
  * Receives the alarm from `AlarmManager`, its Android 12 backstop, the Snooze and Dismiss taps
@@ -125,6 +126,9 @@ class AlarmFireReceiver : BroadcastReceiver() {
                         usedFallback = intent.getBooleanExtra(EXTRA_USED_FALLBACK, false),
                         isSnooze = isSnooze,
                         startedAtMillis = now,
+                        // A typed place is named by the place the user last looked at, when it is
+                        // the same place (renaming it renames the rule's place); null when unreadable.
+                        currentPlace = Settings.placeOrNull(context),
                     )
                     handedOff = ring(context, alarm)
                 }

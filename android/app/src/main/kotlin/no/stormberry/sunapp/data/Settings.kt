@@ -27,8 +27,18 @@ enum class InputMode { CITY, COORDINATES }
  * @property label what the user sees: "Bergen, Norway" for a catalogue city, or
  *   the formatted coordinates for a typed pair.
  * @property fromCatalogue true when [zoneId] came with the city, false when it
- *   was inferred from the nearest catalogue city. Only used to decide whether the
- *   coordinate fields should be prefilled on the next launch.
+ *   was inferred from the nearest catalogue city. Decides two things: whether the
+ *   coordinate fields are prefilled on the next launch, and whether the home screen
+ *   widgets may show and speak [label]. When it is false the widgets name the place
+ *   with a neutral text, because the label of a typed pair is the coordinates
+ *   themselves. So true is NOT a safe default for a place of unknown origin: set it
+ *   only for a place that really came from the catalogue.
+ * @property name the name the user gave to a place they typed as coordinates ("Home", "Bunker"),
+ *   or empty for none (2.0.0). A field of its own, never part of [label], so that a typed place is
+ *   still told by its label and a comma in a name is never read as the end of a city. At most
+ *   [PlaceName.MAX_LENGTH] characters (see [PlaceName]). Ignored for a catalogue place. Places
+ *   stored before 2.0.0 have none and behave as they always did. Shown through
+ *   [PlaceDisplay.name] only.
  */
 data class Place(
     val label: String,
@@ -36,7 +46,66 @@ data class Place(
     val lonDeg: Double,
     val zoneId: String,
     val fromCatalogue: Boolean,
+    val name: String = "",
 )
+
+/**
+ * How a [Place] is written to and read from the preference file, apart from the file itself so
+ * that the tests can check the round trip and the old shapes without a device (2.0.0).
+ *
+ * Coordinates are stored as strings, not floats: see [Settings]. The name has its own key,
+ * [KEY_NAME], written only when there is a name and sanitised again on the way out, so a place
+ * stored before 2.0.0 (no such key) reads with no name and a hand-edited value cannot exceed the
+ * rules in [PlaceName].
+ */
+object PlaceCodec {
+    const val KEY_LABEL = "place_label"
+    const val KEY_LAT = "place_lat"
+    const val KEY_LON = "place_lon"
+    const val KEY_ZONE = "place_zone"
+    const val KEY_FROM_CATALOGUE = "place_from_catalogue"
+    const val KEY_NAME = "place_name"
+
+    /** Every key a place uses, so that clearing the place removes all of them. */
+    val KEYS: List<String> = listOf(KEY_LABEL, KEY_LAT, KEY_LON, KEY_ZONE, KEY_FROM_CATALOGUE, KEY_NAME)
+
+    /**
+     * The place held by [values] (the stored preference values by key), or null when it is absent
+     * or incomplete: a partially written entry (label present, latitude unparseable) reads back as
+     * null rather than as a place at 0,0 in the Gulf of Guinea.
+     */
+    fun decode(values: Map<String, *>): Place? {
+        val label = values[KEY_LABEL] as? String ?: return null
+        val lat = (values[KEY_LAT] as? String)?.toDoubleOrNull() ?: return null
+        val lon = (values[KEY_LON] as? String)?.toDoubleOrNull() ?: return null
+        val zone = values[KEY_ZONE] as? String ?: return null
+        return Place(
+            label = label,
+            latDeg = lat,
+            lonDeg = lon,
+            zoneId = zone,
+            // A missing key reads as true (a catalogue city), as it always has; changing that
+            // would change what the app prefills. The key has been written together with the
+            // place since the first release, so it is not missing in practice. True also lets
+            // the widgets show the label; they still refuse a label equal to the place's own
+            // formatted coordinates.
+            fromCatalogue = values[KEY_FROM_CATALOGUE] as? Boolean ?: true,
+            // A missing key (every place stored before 2.0.0) or a value of another type is no name.
+            name = PlaceName.sanitise(values[KEY_NAME] as? String),
+        )
+    }
+
+    /** The values to store for [place]: the name only when it is not blank, after [PlaceName.sanitise]. */
+    fun encode(place: Place): Map<String, Any> = buildMap {
+        put(KEY_LABEL, place.label)
+        put(KEY_LAT, place.latDeg.toString())
+        put(KEY_LON, place.lonDeg.toString())
+        put(KEY_ZONE, place.zoneId)
+        put(KEY_FROM_CATALOGUE, place.fromCatalogue)
+        val name = PlaceName.sanitise(place.name)
+        if (name.isNotEmpty()) put(KEY_NAME, name)
+    }
+}
 
 /**
  * The one thing SunApp remembers between launches: where you last looked.
@@ -76,32 +145,17 @@ class Settings(context: Context) {
      * a defaulting `getFloat` would have produced.
      */
     var place: Place?
-        get() {
-            val label = prefs.getString(KEY_LABEL, null) ?: return null
-            val lat = prefs.getString(KEY_LAT, null)?.toDoubleOrNull() ?: return null
-            val lon = prefs.getString(KEY_LON, null)?.toDoubleOrNull() ?: return null
-            val zone = prefs.getString(KEY_ZONE, null) ?: return null
-            return Place(
-                label = label,
-                latDeg = lat,
-                lonDeg = lon,
-                zoneId = zone,
-                fromCatalogue = prefs.getBoolean(KEY_FROM_CATALOGUE, true),
-            )
-        }
+        get() = PlaceCodec.decode(prefs.all)
         set(value) = prefs.edit {
-            if (value == null) {
-                remove(KEY_LABEL)
-                remove(KEY_LAT)
-                remove(KEY_LON)
-                remove(KEY_ZONE)
-                remove(KEY_FROM_CATALOGUE)
-            } else {
-                putString(KEY_LABEL, value.label)
-                putString(KEY_LAT, value.latDeg.toString())
-                putString(KEY_LON, value.lonDeg.toString())
-                putString(KEY_ZONE, value.zoneId)
-                putBoolean(KEY_FROM_CATALOGUE, value.fromCatalogue)
+            val stored = if (value == null) emptyMap() else PlaceCodec.encode(value)
+            // Every key the new place does not write is removed, so that clearing a name (or the
+            // place) leaves nothing of the old one behind.
+            for (key in PlaceCodec.KEYS) if (key !in stored) remove(key)
+            for ((key, v) in stored) {
+                when (v) {
+                    is String -> putString(key, v)
+                    is Boolean -> putBoolean(key, v)
+                }
             }
         }
 
@@ -114,10 +168,9 @@ class Settings(context: Context) {
      * `ui/FirstRunNotice.kt`, next to the copy it is about, and the constant that
      * gets written here is that file's version rather than a literal.
      *
-     * Stored in the same file as the place, and therefore covered by the same backup
-     * rules. Carrying it across a restore is deliberate: a user restoring their phone
-     * has read this notice already, and showing it again on the new device would be
-     * the app forgetting rather than the user needing telling twice.
+     * Stored in the same file as the place. That file is NOT backed up (see
+     * [PREFS_NAME]), so a restored or new phone shows the notice once more and starts
+     * with no place, which keeps the footer's "Your places ... never leave this device" true.
      */
     var firstRunNoticeSeenVersion: Int
         get() = prefs.getInt(KEY_NOTICE_VERSION, 0)
@@ -125,19 +178,24 @@ class Settings(context: Context) {
 
     companion object {
         /**
+         * The place the user last looked at, or null when there is none or it cannot be read (a
+         * device that is still locked after a restart keeps the file out of reach). For the alarm
+         * service, which names a typed place by it and must ring whatever happens here.
+         */
+        fun placeOrNull(context: Context): Place? = try {
+            Settings(context).place
+        } catch (e: RuntimeException) {
+            null
+        }
+
+        /**
          * The preference file name, which is also the filename inside the app's
-         * `shared_prefs` directory. `res/xml/backup_rules.xml` and
-         * `res/xml/data_extraction_rules.xml` name the same file, so changing it
-         * here without changing them there silently stops the backup working.
+         * `shared_prefs` directory. It is not backed up: `res/xml/backup_rules.xml`
+         * and `res/xml/data_extraction_rules.xml` never include it.
          */
         const val PREFS_NAME = "sun_app"
 
         private const val KEY_MODE = "input_mode"
-        private const val KEY_LABEL = "place_label"
-        private const val KEY_LAT = "place_lat"
-        private const val KEY_LON = "place_lon"
-        private const val KEY_ZONE = "place_zone"
-        private const val KEY_FROM_CATALOGUE = "place_from_catalogue"
         private const val KEY_NOTICE_VERSION = "first_run_notice_seen_version"
     }
 }

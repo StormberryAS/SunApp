@@ -8,7 +8,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import no.stormberry.sunapp.ui.Sun
 import no.stormberry.sunapp.ui.SunAppTheme
+import no.stormberry.sunapp.ui.enableDarkEdgeToEdge
 
 /**
  * The screen a ringing alarm puts in front of the user, over the lock screen and with the
@@ -72,7 +72,7 @@ import no.stormberry.sunapp.ui.SunAppTheme
 class RingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
         showOverLockScreen()
 

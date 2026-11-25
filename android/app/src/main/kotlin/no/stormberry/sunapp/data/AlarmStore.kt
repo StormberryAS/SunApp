@@ -122,6 +122,9 @@ object AlarmStore {
                 .put(KEY_PLACE, rule.placeName)
                 .put(KEY_ENABLED, rule.enabled)
                 .put(KEY_VIBRATE, rule.vibrate)
+            // Written only when true, so a rule of a catalogue place is stored exactly as before
+            // 2.0.0, and a document without the key reads as false.
+            if (rule.placeTyped) json.put(KEY_PLACE_TYPED, true)
             rule.ringtoneUri?.let { json.put(KEY_RINGTONE, it) }
             rule.clamp?.let { clamp ->
                 val nested = JSONObject()
@@ -260,6 +263,7 @@ object AlarmStore {
             lonDeg = lon,
             zoneId = zoneId,
             placeName = json.optString(KEY_PLACE),
+            placeTyped = json.optBoolean(KEY_PLACE_TYPED, false),
             clamp = clamp,
             enabled = json.optBoolean(KEY_ENABLED, true) && !degraded,
             ringtoneUri = ringtoneUri,
@@ -297,6 +301,7 @@ object AlarmStore {
     private const val KEY_LON = "lon"
     private const val KEY_ZONE = "zoneId"
     private const val KEY_PLACE = "placeName"
+    private const val KEY_PLACE_TYPED = "placeTyped"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_VIBRATE = "vibrate"
     private const val KEY_RINGTONE = "ringtoneUri"

@@ -7,6 +7,10 @@ The same maths and the same city catalogue run on the web at
 a golden corpus generated from the JavaScript original, so the two cannot
 silently disagree about when the sun comes up.
 
+## The last update
+
+2.0.0 is the last update of SunApp for Android, in both editions. Twinlit puts sun and moon times and alarms in one app: [twinlit.stormberry.as](https://twinlit.stormberry.as). The installed app keeps working and receives no further updates.
+
 ## Install
 
 Grab the APK from [Releases](https://github.com/StormberryAS/SunApp/releases), or
@@ -16,12 +20,13 @@ There are two editions, two separate apps as far as Android is concerned:
 
 | Package | Where | What it is | Signed by |
 |---|---|---|---|
-| `no.stormberry.sunapp` | GitHub Releases, Obtainium, Zapstore | the full app: sun times **and alarms**, nine install-time permissions | our own key, the certificate the NIP-C1 event vouches for |
-| `no.stormberry.sunapp.play` | Google Play | sun times **without alarms**: no permission at all, no alarm code | Google, under Play App Signing, from a bundle we sign with a separate upload key |
+| `no.stormberry.sunapp` | GitHub Releases, Obtainium, Zapstore | the full app: sun times, widgets **and alarms**, nine install-time permissions | our own key, the certificate the NIP-C1 event vouches for |
+| `no.stormberry.sunapp.play` | Google Play | the same app, from 2.0.0 (1.1.7 and 1.1.8 on Play had no alarms and no permission) | Google, under Play App Signing, from a bundle we sign with a separate upload key |
 
 They install side by side and **neither can ever update the other**, so nothing Google does
-to the Play edition can reach an install that came from here. Everything below describes the
-full app unless it says Play.
+to the Play edition can reach an install that came from here. Since 2.0.0 the two are built from
+the same code and the same manifest; they differ only in the package name, the signing key and the
+version code. Everything below describes both editions.
 
 ### Verify what you downloaded
 
@@ -95,7 +100,7 @@ What is genuinely deferred is every grant you can see or refuse:
 | `VIBRATE` | Vibrates while ringing; per alarm, and switchable off. |
 | `USE_FULL_SCREEN_INTENT` | Puts the ring screen in front of the lock screen instead of a notification a sleeping person has to go looking for. |
 | `FOREGROUND_SERVICE` | Ringing runs as a foreground service so the system cannot kill the audio part-way through. |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | The service type Android 14 and later require for that service; the alarm tone genuinely is media playback, routed through `AudioAttributes` `USAGE_ALARM`. |
+| `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | The service type Android 14 and later require for that service. It is the type for apps that hold an exact-alarm permission, which fits an alarm clock; before 2.0.0 the service was declared as media playback, which did not. The alarm tone is still played on the alarm audio stream (`AudioAttributes` `USAGE_ALARM`). |
 
 ### What is deliberately absent
 
@@ -158,11 +163,12 @@ Since 1.1.4 (ported from EclipseTracker's fix B) an alarm is harder to lose:
 implementation plan was never cut as a separate artefact: both were built in one
 sitting, so there is no commit at which the tree is alarm-free.
 
-The zero-permission build is the **Google Play edition**, from 1.1.7: the same source with the
-alarm feature taken out (see "Publishing to Play" below). The split is path-based. Everything
-alarm-related lives in `alarm/`, plus `data/AlarmStore.kt`, `ui/AlarmsScreen.kt`,
-`ui/RuleEditorScreen.kt` and `ui/PermissionSheet.kt`; the only coupling is the navigation wiring
-in `ui/App.kt`, `MainActivity.kt` and the first-run notice, each behind `Edition.ALARMS`.
+The Google Play edition of 1.1.7 and 1.1.8 was the same source with the alarm feature taken out,
+and declared no permission. 2.0.0 removed that switch (the manifest overlay `src/edition-play` and
+`Edition.ALARMS`): the two editions are built as one app. Everything alarm-related still lives in `alarm/`,
+plus `data/AlarmStore.kt`, `ui/AlarmsScreen.kt`, `ui/RuleEditorScreen.kt` and
+`ui/PermissionSheet.kt`, wired into `ui/App.kt`, `MainActivity.kt` and the first-run notice with no
+condition.
 
 ## Build it yourself
 
@@ -242,9 +248,11 @@ The comparison is against `aapt dump permissions`, which reports names only, so
 solely in the manifest. Change that file and the manifest in the same commit,
 never one without the other.
 
-The Play edition declares **no permission**, and that is checked too: `EditionTest` compares its
-manifest overlay (`app/src/edition-play/AndroidManifest.xml`, all removals) with this file and with
-the main manifest, and `tools/check-play-bundle.sh` reads the built bundle's manifest.
+The Play edition declares **the same nine permissions**, and that is checked too: `ManifestTest`
+compares the main manifest with this file and fails if an overlay, an edition source set or an
+edition switch comes back, and `tools/check-play-bundle.sh` reads the built bundle's manifest (or,
+with `--manifest`, the merged manifest that Gradle writes without the upload key; the release
+workflow runs that on every release).
 
 ### Publishing to Play
 
@@ -254,12 +262,20 @@ PLAY_UPLOAD_STORE_PASSWORD="$(secret-tool lookup service android-keystore app su
 PLAY_UPLOAD_KEY_PASSWORD="$PLAY_UPLOAD_STORE_PASSWORD" \
   ./gradlew --no-configuration-cache :app:bundleRelease -PplayBuild=true
 # app/build/outputs/bundle/release/sunapp-play-release.aab
-tools/check-play-bundle.sh app/build/outputs/bundle/release/sunapp-play-release.aab 1.1.8 1010
+tools/check-play-bundle.sh app/build/outputs/bundle/release/sunapp-play-release.aab 2.0.0 1011
+# the certificate defaults to the SunApp Play upload key; a 4th argument (SHA-256) replaces it
 ```
 
-`-PplayBuild=true` changes the application ID, the signing key, the version code, the source
-set (`Edition.ALARMS` becomes false) and the manifest (the overlay removes the nine permissions
-and the five alarm components). Gradle product flavours are not used: a flavour-level
+`tools/check-play-bundle.sh` fails unless: the package is `no.stormberry.sunapp.play` with the given
+versionName and versionCode; the permissions equal `expected-permissions.txt`, with no `INTERNET` and
+`SCHEDULE_EXACT_ALARM` capped at API 32; the activities are exactly `MainActivity`,
+`AlarmIntentActivity` and `RingActivity`, the app's receivers the two alarm receivers and the four
+widget receivers, and its only service `AlarmService`, a foreground service of type `systemExempted`;
+the dex holds the alarm classes and the widget engine; and there is one signer, not the release key,
+and equal to the upload certificate.
+
+`-PplayBuild=true` changes the application ID, the signing key, the version code, the release
+guards and the archive name, and nothing in the code, the manifest or the resources. Gradle product flavours are not used: a flavour-level
 `signingConfig` is overridden by the build type's, and a flavour dimension renames every task and
 breaks the APK path in `.github/workflows/android-release.yml` and the regex in `zapstore.yaml`.
 Two guards sit on the release tasks, because the failure modes are permanent:
@@ -279,6 +295,9 @@ respin Play from an untagged tree.
 |---|---|---|---|
 | `android-v1.1.7` | 1.1.7 (code 9) | 1.1.7 | 1009 |
 | `android-v1.1.8` | 1.1.8 (code 10) | 1.1.8 | 1010 |
+| `android-v2.0.0` | 2.0.0 (code 11) | 2.0.0 | 1011 |
+
+Play 1009 and 1010 had no alarms; from 1011 the Play edition is the same app as the sovereign one.
 
 ### Releasing
 

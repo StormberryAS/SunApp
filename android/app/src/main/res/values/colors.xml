@@ -2,4 +2,27 @@
 <resources>
     <color name="stormberry_background">#080C18</color>
     <color name="stormberry_icon_background">#080C18</color>
+
+    <!--
+      The home screen widgets' palette (1.1.9), derived from ui/Theme.kt, with the two labels
+      lightened to meet the rule below: one dark panel, the app's Background #080C18 at 70 per cent opacity
+      (alpha B3), on every wallpaper and in both system themes. The panel lets the wallpaper show
+      through, so the worst case for reading is a plain white wallpaper: the panel over white is
+      #52545D (81.6, 84.4, 92.8 before rounding), the colour every text is measured against.
+      THE 4.5 TO 1 RULE: every widget text colour keeps a WCAG contrast of at least 4.5 to 1
+      against the panel over pure white and against the panel over pure black. WidgetColorsTest
+      parses this file and fails when a colour or the panel alpha changes and the rule breaks
+      (and when SunWidgets.kt, which sets some of the colours from code, drifts from this file).
+      A text colour that must change keeps its hue and gets only as much lightness as the rule
+      needs. Every widget text also carries a soft dark shadow (widget_text_shadow, applied in
+      widget_styles.xml).
+    -->
+    <color name="widget_panel">#B3080C18</color>
+    <color name="widget_text_shadow">#B3000000</color>
+    <color name="widget_text_primary">#F0F4FF</color>
+    <!-- Lavender: the labels and the date. -->
+    <color name="widget_text_secondary">#C2CBE3</color>
+    <color name="widget_gold">#FFD700</color>
+    <!-- Cyan: the polar-night line. -->
+    <color name="widget_blue">#84D5F9</color>
 </resources>

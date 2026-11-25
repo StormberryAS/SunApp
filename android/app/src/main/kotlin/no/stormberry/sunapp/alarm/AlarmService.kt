@@ -39,6 +39,9 @@ import androidx.core.net.toUri
 import no.stormberry.sunapp.R
 import no.stormberry.sunapp.alarm.model.AlarmRule
 import no.stormberry.sunapp.alarm.model.Direction
+import no.stormberry.sunapp.data.Place
+import no.stormberry.sunapp.data.displayLabel
+import no.stormberry.sunapp.data.displayPlaceName
 import no.stormberry.sunapp.solar.SolarEvent
 import java.util.Date
 import kotlin.math.PI
@@ -243,9 +246,14 @@ class AlarmService : Service() {
         }
     }
 
+    /**
+     * The foreground service type of the ring (2.0.0: systemExempted, was mediaPlayback). The
+     * constant exists from API 34, which is also where Android starts to require a type, so
+     * older releases get 0 and lint's InlinedApi check stays quiet (the guard must be 34, not Q).
+     */
     private fun foregroundType(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
         } else {
             0
         }
@@ -723,10 +731,11 @@ class AlarmService : Service() {
             usedFallback: Boolean,
             isSnooze: Boolean,
             startedAtMillis: Long,
+            currentPlace: Place? = null,
         ): RingingAlarm = RingingAlarm(
             ruleId = ruleId ?: rule?.id,
-            label = rule?.label?.takeIf { it.isNotBlank() } ?: AlarmFireReceiver.DEFAULT_LABEL,
-            placeName = rule?.placeName.orEmpty(),
+            label = rule?.displayLabel(currentPlace)?.takeIf { it.isNotBlank() } ?: AlarmFireReceiver.DEFAULT_LABEL,
+            placeName = rule?.displayPlaceName(currentPlace).orEmpty(),
             anchorText = rule?.let { describeAnchor(it) }.orEmpty(),
             fireAtMillis = fireAtMillis,
             usedFallback = usedFallback,

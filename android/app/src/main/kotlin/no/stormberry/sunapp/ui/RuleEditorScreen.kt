@@ -58,7 +58,12 @@ import no.stormberry.sunapp.alarm.model.Occurrence
 import no.stormberry.sunapp.cities.City
 import no.stormberry.sunapp.cities.CitySearch
 import no.stormberry.sunapp.data.Place
+import no.stormberry.sunapp.data.PlaceDisplay
+import no.stormberry.sunapp.data.displayLabel
+import no.stormberry.sunapp.data.displayPlaceName
+import no.stormberry.sunapp.data.hasGeneratedLabel
 import no.stormberry.sunapp.solar.SolarEvent
+import no.stormberry.sunapp.solar.resolveZone
 import no.stormberry.sunapp.ui.components.Notice
 import no.stormberry.sunapp.ui.components.SectionLabel
 import no.stormberry.sunapp.ui.components.SunCard
@@ -132,23 +137,24 @@ data class RuleDraft(
     val requestedTime: LocalTime? = null,
 )
 
-/** Open an existing rule for editing, losing nothing that the editor cannot express. */
-fun AlarmRule.toDraft(): RuleDraft = RuleDraft(
+/**
+ * Open an existing rule for editing, losing nothing that the editor cannot express. [current] is
+ * the place the user last looked at, which names the rule's place when it is the same typed place
+ * (see [PlaceDisplay.ruleName]).
+ */
+fun AlarmRule.toDraft(current: Place? = null): RuleDraft = RuleDraft(
     id = id,
-    label = label,
+    // A name the app made (S11) starts empty, like a new rule: the field then shows the generated
+    // name of the CURRENT event, direction, offset and place as its preview, follows every change
+    // and is saved as the generated name. A name the user typed is shown as it is, and never
+    // changes. A rule 1.1.8 saved with the generated name is treated the same.
+    // Never the coordinates of a typed place, not even in a rule saved before 2.0.0.
+    label = if (hasGeneratedLabel()) "" else displayLabel(current),
     anchor = anchor,
     direction = direction,
     offsetHours = (offsetMinutes / 60).toString(),
     offsetMinutes = (offsetMinutes % 60).toString(),
-    place = Place(
-        label = placeName,
-        latDeg = latDeg,
-        lonDeg = lonDeg,
-        zoneId = zoneId,
-        // Unknowable after the fact and only used to prefill the sun-times coordinate boxes,
-        // so the safe answer is the one that prefills nothing.
-        fromCatalogue = true,
-    ),
+    place = draftPlace(current),
     // Opened because it is set. A user who gave a rule a clamp should see it without hunting.
     clampOpen = clamp != null,
     earliest = clamp?.earliest,
@@ -157,6 +163,39 @@ fun AlarmRule.toDraft(): RuleDraft = RuleDraft(
     enabled = enabled,
     isNew = false,
 )
+
+/**
+ * The place of an existing rule as the editor holds it. A place typed as coordinates keeps its
+ * kind (`fromCatalogue` false) and its name; its label is the name it is shown by, never its
+ * coordinates. A catalogue place has its saved name as label.
+ */
+private fun AlarmRule.draftPlace(current: Place?): Place {
+    val shown = displayPlaceName(current)
+    if (placeTyped || PlaceDisplay.isCoordinates(placeName, latDeg, lonDeg)) {
+        return Place(
+            label = shown,
+            latDeg = latDeg,
+            lonDeg = lonDeg,
+            zoneId = zoneId,
+            // Typed, so the place is told by this flag (the label is its display name, never its
+            // coordinates). In the editor it decides nothing else: only Settings.place feeds the
+            // sun-times boxes.
+            fromCatalogue = false,
+            name = if (shown == PlaceDisplay.YOUR_COORDINATES) "" else shown,
+        )
+    }
+    return Place(
+        label = shown,
+        latDeg = latDeg,
+        lonDeg = lonDeg,
+        zoneId = zoneId,
+        // Unknowable after the fact for a place of unknown kind. For this editor it only decides
+        // whether the sun-times coordinate boxes are prefilled, and true prefills nothing. It is
+        // not a safe answer in general: on Settings.place, true also lets the home screen widgets
+        // show the label. A rule's place never becomes Settings.place.
+        fromCatalogue = true,
+    )
+}
 
 /**
  * Turn a draft into a rule, or null when it is not yet complete.
@@ -173,14 +212,17 @@ fun RuleDraft.toRule(): AlarmRule? {
     val clamp = if (earliest == null && latest == null) null else Clamp(earliest, latest)
     return AlarmRule(
         id = id,
-        label = label.trim().ifEmpty { defaultLabel(anchor, direction, offset, place.label) },
+        label = label.trim().ifEmpty { defaultLabel(anchor, direction, offset, PlaceDisplay.name(place), cutAtComma = !PlaceDisplay.isTyped(place)) },
         anchor = anchor,
         direction = direction,
         offsetMinutes = offset,
         latDeg = place.latDeg,
         lonDeg = place.lonDeg,
         zoneId = place.zoneId,
-        placeName = place.label,
+        // Typed coordinates are never stored as the rule's place name (2.0.0, D1).
+        placeName = PlaceDisplay.name(place),
+        // A place typed as coordinates is looked up again, by its coordinates, when it is shown.
+        placeTyped = PlaceDisplay.isTyped(place),
         // A clamp the user collapsed without setting a bound is not a clamp. Storing an empty
         // one would be indistinguishable in behaviour and would make the rule look clamped in
         // the list, so it is dropped here rather than carried.
@@ -249,15 +291,40 @@ internal fun describeTiming(anchor: SolarEvent, direction: Direction, offsetMinu
     }
 }
 
-/** The name a rule gets when the user does not type one. */
+/** The line above the place picker while the rule has no place or a city from the catalogue. */
+internal const val PLACE_INTRO_CATALOGUE =
+    "An alarm needs a place before it can have a sunrise. This is a city from the bundled " +
+        "catalogue, never your device's location: SunApp has no location permission to ask for."
+
+/** The same line for a place the user typed as coordinates: it is not a city, and it is true of that place. */
+internal const val PLACE_INTRO_TYPED =
+    "These are coordinates you typed, never your device's location: SunApp has no location " +
+        "permission to ask for."
+
+/**
+ * The line above the place picker (2.0.0). A place typed as coordinates is not "a city from the
+ * bundled catalogue", so it gets its own true sentence; no place yet, and a catalogue city, keep
+ * the catalogue one. A place of unknown kind (a rule saved before the kind was kept) is told as
+ * everywhere else, by [PlaceDisplay.isTyped].
+ */
+internal fun placeIntro(place: Place?): String =
+    if (place != null && PlaceDisplay.isTyped(place)) PLACE_INTRO_TYPED else PLACE_INTRO_CATALOGUE
+
+/**
+ * The name a rule gets when the user does not type one. A catalogue place is cut at its first comma
+ * ("Oslo, Norway" is "Oslo"); the name of a typed place is whole ([cutAtComma] false), because a
+ * comma in a name the user chose is not the end of a city.
+ */
 internal fun defaultLabel(
     anchor: SolarEvent,
     direction: Direction,
     offsetMinutes: Int,
     placeName: String,
+    cutAtComma: Boolean = true,
 ): String {
     val timing = describeTiming(anchor, direction, offsetMinutes)
-    return if (placeName.isBlank()) timing else "$timing, ${placeName.substringBefore(',')}"
+    val place = if (cutAtComma) placeName.substringBefore(',') else placeName
+    return if (placeName.isBlank()) timing else "$timing, $place"
 }
 
 /**
@@ -400,7 +467,8 @@ fun RuleEditorScreen(
                             draft.anchor,
                             draft.direction,
                             offset ?: 0,
-                            draft.place?.label.orEmpty(),
+                            draft.place?.let(PlaceDisplay::name).orEmpty(),
+                            cutAtComma = draft.place?.let { !PlaceDisplay.isTyped(it) } ?: true,
                         ),
                         color = Sun.TextMuted,
                     )
@@ -458,9 +526,7 @@ fun RuleEditorScreen(
             SectionLabel("Where the sun is measured")
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "An alarm needs a place before it can have a sunrise. This is a city " +
-                    "from the bundled catalogue, never your device's location: SunApp has no " +
-                    "location permission to ask for.",
+                text = placeIntro(draft.place),
                 style = MaterialTheme.typography.bodySmall,
                 color = Sun.TextSecondary,
             )
@@ -485,7 +551,7 @@ fun RuleEditorScreen(
                     query = ""
                     focusManager.clearFocus()
                 },
-                selectedLabel = draft.place?.label,
+                selectedLabel = draft.place?.let(PlaceDisplay::name),
                 onClear = { onDraftChange(draft.copy(place = null)) },
             )
             draft.place?.let { place ->
@@ -822,7 +888,7 @@ private fun PreviewCard(summary: PreviewSummary?, rule: AlarmRule?) {
             Notice(
                 title = fallbackTitle(rule.anchor, summary),
                 body = "The sun does not reach that point on ${summary.fallbackDays} of these " +
-                    "days at ${rule.placeName}. Those alarms ring at solar noon instead, so " +
+                    "days at ${rule.displayPlaceName()}. Those alarms ring at solar noon instead, so " +
                     "the alarm never simply goes missing. The rows below are marked.",
                 accent = Sun.Orange,
             )

@@ -61,6 +61,14 @@ data class Clamp(
  * 80 degrees and because the user is allowed to disagree with it. It is what the clamp and
  * the day walk are evaluated in; the offset arithmetic never touches it.
  *
+ * @property placeName the place's name as saved: the catalogue label, or for a place the user typed
+ *   as coordinates the name they gave it, or "Your coordinates" when it has none. Never the
+ *   coordinates themselves. Display only; read it through `displayPlaceName`.
+ * @property placeTyped true when the place was typed as coordinates (2.0.0). Such a rule shows the
+ *   current name of that place while the user's current place is at the same spot, so renaming the
+ *   place renames it here; see `PlaceDisplay.ruleName`. False for a catalogue place and for every
+ *   rule saved before 2.0.0, whose typed places are told by their place name being their own
+ *   coordinates.
  * @property id stable across edits, so a rule keeps its `AlarmManager` request code and an
  *   armed alarm survives being renamed. Generated once at creation, never reused.
  * @property offsetMinutes the *magnitude* of the offset in minutes, paired with [direction].
@@ -81,6 +89,7 @@ data class AlarmRule(
     val lonDeg: Double,
     val zoneId: String,
     val placeName: String,
+    val placeTyped: Boolean = false,
     val clamp: Clamp? = null,
     val enabled: Boolean = true,
     val ringtoneUri: String? = null,

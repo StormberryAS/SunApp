@@ -2,4 +2,13 @@
 <resources>
     <string name="app_name">SunApp</string>
     <string name="no_app_for_link">No app on this device can open that link.</string>
+
+    <!-- Home screen widgets (1.1.9). -->
+    <string name="widget_hint">Open SunApp once to start the widget.</string>
+    <string name="widget_small_label">Next sun event</string>
+    <string name="widget_small_description">The next sunrise or sunset for your place.</string>
+    <string name="widget_medium_label">Sun times</string>
+    <string name="widget_medium_description">Today\'s sunrise and sunset, and how much daylight is left.</string>
+    <string name="widget_large_label">Sun times and twilight</string>
+    <string name="widget_large_description">Sun times, solar noon, golden hour and twilight for your place.</string>
 </resources>

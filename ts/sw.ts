@@ -101,6 +101,7 @@ const ASSETS: readonly string[] = [
   './switcher-icons/star.svg',
   './switcher-icons/sun.svg',
   './switcher-icons/tide.svg',
+  './switcher-icons/twinlit.svg',
   './switcher-icons/username.svg',
   './switcher-icons/weather.svg',
 ];

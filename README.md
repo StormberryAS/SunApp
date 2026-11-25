@@ -4,9 +4,13 @@ Privacy-first solar-position calculator. SunApp computes precise sunrise, solar 
 
 **Live:** [sun.stormberry.as](https://sun.stormberry.as)
 
+## The last update of the Android app
+
+SunApp 2.0.0 is the last update of the SunApp Android app, in both editions. Twinlit puts sun and moon times and alarms in one app, and it is available on Zapstore and Google Play: [twinlit.stormberry.as](https://twinlit.stormberry.as). The installed app keeps working and receives no further updates. The footer of the app says so in one line, with a link to Twinlit. The web app at sun.stormberry.as is not part of this.
+
 ## Features
 - **City search**: rapid, offline autocomplete over 25,007 cities, accent-insensitive both ways (`tromso` finds Tromsø) and exonym-aware (`Gothenburg` finds Göteborg).
-- **Android app**: the same calculations as a native app, with the Stormberry Labs carousel above its footer, as on the website. The Zapstore version also has optional alarms anchored to solar events. [Get it on Zapstore](https://zapstore.dev/apps/no.stormberry.sunapp) or [on Google Play](https://play.google.com/store/apps/details?id=no.stormberry.sunapp.play).
+- **Android app**: the same calculations as a native app, with the Stormberry Labs carousel above its footer, as on the website. It has optional alarms anchored to solar events, and home screen widgets. The Google Play edition now has the alarms too, so both editions are the same app. [Get it on Zapstore](https://zapstore.dev/apps/no.stormberry.sunapp) or [on Google Play](https://play.google.com/store/apps/details?id=no.stormberry.sunapp.play).
 - **Manual GPS input**: find astronomical data for any arbitrary point on the globe. A decimal comma works as well as a point (`60,39` or `60.39`), and so does a typographic minus; anything out of range is refused with a message rather than computed.
 - **Time travel**: pick any date, past or future, to calculate historical or upcoming solar events.
 - **Polar edge cases**: displays "Midnight Sun" or "Polar Night" when applicable based on latitude and season.

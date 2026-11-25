@@ -23,23 +23,30 @@ val releaseKeyAlias = signingValue("keyAlias", "RELEASE_KEY_ALIAS")
 val releaseKeyPassword = signingValue("keyPassword", "RELEASE_KEY_PASSWORD")
 val canSignRelease = releaseStoreFile != null && file(releaseStoreFile).exists()
 
-// Google Play is a SEPARATE package, deliberately, and it is a SMALLER app: no alarms at all.
-// `no.stormberry.sunapp` stays the sovereign build: our key, our certificate, shipped through
-// GitHub Releases, Obtainium and Zapstore, with the NIP-C1 certificate link vouching for it,
-// and it keeps the alarm feature with its nine install-time permissions. `-PplayBuild=true`
-// builds `no.stormberry.sunapp.play` instead: the same sun times, with the alarm feature taken
-// OUT (no alarm permissions, receivers, services or screens, see src/edition-play), which
-// Google re-signs with an app signing key it holds and never hands back. The reason is Play
-// policy, not taste: the alarm feature's USE_EXACT_ALARM, USE_FULL_SCREEN_INTENT and
-// foreground-service declarations each have a review gate of their own, and the sun times
-// need none of those permissions. Two package names mean two apps as far as Android is
-// concerned: they install side by side and neither can ever update the other, which is
-// what keeps existing installs safe from anything that happens on Play. One package name with
-// two certificates would be the Mullvad failure: mutually un-installable builds and a forced
-// uninstall to switch channel. Same pattern as UsernameGenerator's and MetadataScrubber's Play
-// builds. Gradle product flavours are NOT used (a flavour-level signingConfig is overridden by
-// the build type's, and a flavour dimension renames every task and breaks the hardcoded APK
-// path in .github/workflows/android-release.yml and the regex in zapstore.yaml).
+// Google Play is a SEPARATE package, deliberately. `no.stormberry.sunapp` is the sovereign build:
+// our key, our certificate, shipped through GitHub Releases, Obtainium and Zapstore, with the
+// NIP-C1 certificate link vouching for it. `-PplayBuild=true` builds `no.stormberry.sunapp.play`
+// instead, which Google re-signs with an app signing key it holds and never hands back. Two
+// package names mean two apps as far as Android is concerned: they install side by side and
+// neither can ever update the other, which is what keeps existing installs safe from anything that
+// happens on Play. One package name with two certificates would be the Mullvad failure: mutually
+// un-installable builds and a forced uninstall to switch channel. Same pattern as
+// UsernameGenerator's and MetadataScrubber's Play builds.
+//
+// THE TWO EDITIONS ARE THE SAME APP (Marcos, 2026-10-31, the parity rule; 2.0.0 brings the alarms
+// to Play). 1.1.7 and 1.1.8 shipped the Play package without alarms, through a manifest overlay
+// (src/edition-play) and a compile-time `Edition.ALARMS`; 2.0.0 removed both. playBuild now changes
+// five things only, and nothing in the app's code, manifest or resources:
+//   1. the application ID (`.play`, here);
+//   2. the signing (the Play upload key, under signingConfigs);
+//   3. the versionCode (1000 + the sovereign code, under defaultConfig);
+//   4. the guards on the task graph (below);
+//   5. the archive name (`sunapp-play`, at the end of this file).
+// There are no product flavours (a flavour-level signingConfig is overridden by the build type's,
+// and a flavour dimension renames every task and breaks the hardcoded APK path in
+// .github/workflows/android-release.yml and the regex in zapstore.yaml). ManifestTest pins that no
+// overlay or switch comes back. tools/check-play-bundle.sh checks the built bundle: the same nine
+// permissions as expected-permissions.txt and the alarm components.
 val playBuild = when (providers.gradleProperty("playBuild").orNull?.lowercase()) {
     null -> false
     // A bare `-PplayBuild` arrives as an empty string. Treating that as false would hand back
@@ -148,17 +155,12 @@ tasks.matching { it.name == "packageRelease" || it.name == "signReleaseBundle" }
 // defaultConfig below are the only numbers ever bumped by hand. The Play build derives its
 // code from them and shows the same version name (Marcos, 2026-10-05, for MetadataScrubber:
 // "1.0.0 for both"):
-//   Play versionCode = 1000 + sovereign versionCode   (1.1.7 code 9 -> code 1009)
-//   Play versionName = sovereign versionName          (1.1.7 -> 1.1.7)
+//   Play versionCode = 1000 + sovereign versionCode   (2.0.0 code 11 -> code 1011)
+//   Play versionName = sovereign versionName          (2.0.0 -> 2.0.0)
 // Play only needs monotonic codes within its own package, and the offset keeps them distinct
 // from the sovereign line and rising with it. The package name and the signing key are what
 // keep the two apart, not the version. Build every Play upload from a sovereign release tag.
 val playVersionCodeOffset = 1000
-
-// Which edition the code is compiled as: `Edition.ALARMS` is a compile-time constant, so the
-// Play build contains no alarm code for R8 to keep. One directory per edition, added to the main
-// source set; the tiny Edition.kt in each is the only file that differs.
-val editionDir = if (playBuild) "src/edition-play" else "src/edition-sovereign"
 
 val cityAssetsDir = layout.buildDirectory.dir("generated/assets/cities")
 
@@ -223,8 +225,22 @@ android {
         // 1.1.8 (code 10), 2026-10-30: the Sun times screen shows the Stormberry Labs carousel above
         // the footer, as the website does; each card opens that app's website in the browser through
         // an ACTION_VIEW intent. No new permission, no INTERNET. Play edition: 1.1.8, code 1010.
-        versionCode = 10
-        versionName = "1.1.8"
+        //
+        // 2.0.0 (code 11, Play 1011), November 2026: SunApp's LAST release. Planned as 1.1.9;
+        // Marcos named it 2.0.0 on 2026-11-17 ("Name the newest release 2.0.0 for both SunApp and
+        // MoonApp"); the code is the next one. The version is set here, in the first commit of the
+        // release, so that every later commit of it builds 2.0.0 whatever is reverted. Home screen
+        // widgets in three sizes, in both editions, with no new permission; their source comments
+        // still say 1.1.9, the number they were written under. The ring service runs as a
+        // systemExempted foreground service instead of mediaPlayback, in both editions:
+        // FOREGROUND_SERVICE_SYSTEM_EXEMPTED replaces FOREGROUND_SERVICE_MEDIA_PLAYBACK, still nine
+        // permissions. The Google Play edition gets the alarms (the 1.1.7 overlay and
+        // Edition.ALARMS are gone), so the two editions differ only in package name, signing and
+        // versionCode; the notice at first start opens once more, because Play users have not read
+        // its point on alarms. The footer says this is the last update and links to Twinlit, the
+        // app that takes over. See fastlane changelogs/11.txt.
+        versionCode = 11
+        versionName = "2.0.0"
         // Play line, derived from the code above (see playVersionCodeOffset); same versionName.
         if (playBuild) {
             versionCode = playVersionCodeOffset + versionCode!!
@@ -297,17 +313,6 @@ android {
     // duplicated here.
     sourceSets["main"].assets.directories.add(cityAssetsDir.get().asFile.absolutePath)
 
-    // The edition (see `editionDir` above). Edition.kt is compiled with the main source set; the
-    // Play edition also overlays a manifest that REMOVES the alarm feature's permissions and
-    // components from the merged manifest (AGP merges a build type's manifest over main's). Set
-    // on both build types so that a Play debug build shows the same permissions. The sovereign
-    // build adds no manifest at all, so its merged manifest is main's, as before.
-    sourceSets["main"].kotlin.directories.add(editionDir)
-    if (playBuild) {
-        sourceSets["release"].manifest.srcFile("src/edition-play/AndroidManifest.xml")
-        sourceSets["debug"].manifest.srcFile("src/edition-play/AndroidManifest.xml")
-    }
-
     buildFeatures {
         compose = true
         buildConfig = false
@@ -368,14 +373,6 @@ android {
             // app has not been tested against. compileSdk is already 37.1.
             "OldTargetApi",
         )
-        // The Play edition removes POST_NOTIFICATIONS from its manifest and, with it, every
-        // notification the alarm feature posts. Lint reads the SOURCE, where AlarmService still
-        // posts one, and cannot see that Edition.ALARMS (false there) makes that code unreachable
-        // and that R8 deletes it: it reported "posting a notification requires POST_NOTIFICATIONS"
-        // on the Play build. The check stays ON for the sovereign build, which declares the
-        // permission, and tools/check-play-bundle.sh proves that the Play bundle holds no alarm
-        // class at all. Nothing else is disabled for Play.
-        if (playBuild) disable += "NotificationPermission"
     }
 }
 
@@ -418,7 +415,21 @@ val copyCityData by tasks.registering(Copy::class) {
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
-tasks.named("preBuild") { dependsOn(copyCityData) }
+// NOTICE travels inside the APK and the Play bundle (assets/legal/NOTICE), copied from the repository
+// at build time so the two can never drift: the BSD 2-Clause licence of SunCalc asks for its copyright
+// line and disclaimer in the materials of a binary distribution, and a Play download never sees the
+// repository (decision D20, as Twinlit does).
+val copyNotice by tasks.registering(Copy::class) {
+    description = "Copies the repository's NOTICE into app assets (assets/legal/NOTICE)."
+    group = "build"
+    from(rootProject.file("..")) {
+        include("NOTICE")
+    }
+    into(cityAssetsDir.map { it.dir("legal") })
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named("preBuild") { dependsOn(copyCityData, copyNotice) }
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)

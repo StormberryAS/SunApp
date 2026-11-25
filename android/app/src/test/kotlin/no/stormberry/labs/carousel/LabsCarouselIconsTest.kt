@@ -42,4 +42,14 @@ class LabsCarouselIconsTest {
             assertTrue("${xml.name} is stale: run svg2vd.py", xml.readText().contains("(sha256 $sha)"))
         }
     }
+
+    @Test fun twinlitsCardIsTheTileOfTwinlitsLauncherIcon() {
+        val card = File("src/main/res/drawable/labs_switcher_twinlit.xml").readText()
+        // The b1 icon as a rounded 32 dp tile: the sky gradient, the gold sun, the silver moon.
+        assertTrue(card.contains("#FF080C18"))
+        assertTrue(card.contains("#FFFFD700"))
+        assertTrue(card.contains("#FFC8D8F0"))
+        assertTrue(card.contains("<clip-path"))
+        assertTrue(card.contains("android:width=\"32dp\""))
+    }
 }

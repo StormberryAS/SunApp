@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,11 +60,13 @@ import no.stormberry.sunapp.cities.CityAssets
 import no.stormberry.sunapp.cities.CitySearch
 import no.stormberry.sunapp.data.InputMode
 import no.stormberry.sunapp.data.Place
+import no.stormberry.sunapp.data.PlaceDisplay
+import no.stormberry.sunapp.data.PlaceName
 import no.stormberry.sunapp.data.Settings
 import no.stormberry.sunapp.solar.DayKind
-import no.stormberry.sunapp.solar.DayKindCalculator
-import no.stormberry.sunapp.solar.SolarEvent
-import no.stormberry.sunapp.solar.SunCalc
+import no.stormberry.sunapp.solar.PlaceDay
+import no.stormberry.sunapp.solar.SunTimesResult
+import no.stormberry.sunapp.solar.computeSunTimes
 import no.stormberry.sunapp.ui.components.AppFooter
 import no.stormberry.sunapp.ui.components.AppHero
 import no.stormberry.sunapp.ui.components.DayLengthBar
@@ -77,6 +80,7 @@ import no.stormberry.sunapp.ui.components.SunCard
 import no.stormberry.sunapp.ui.components.SunFieldValue
 import no.stormberry.sunapp.ui.components.SunTimesRow
 import no.stormberry.sunapp.ui.components.drawSkyGlow
+import no.stormberry.sunapp.widget.SunWidgets
 import java.io.IOException
 import java.time.DateTimeException
 import java.time.Instant
@@ -86,7 +90,6 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /**
  * Everything release 1.0.0 does: choose a place, choose a date, read the sun.
@@ -109,7 +112,7 @@ import kotlin.math.roundToLong
  * nothing to survive that SharedPreferences does not already carry.
  */
 @Composable
-fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
+fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier, showTodayRequests: Int = 0) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
@@ -122,7 +125,10 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
     var mode by remember { mutableStateOf(settings.mode) }
     var place by remember { mutableStateOf(settings.place) }
 
-    // The date is NOT persisted. Opening the app tomorrow should show tomorrow.
+    // The date is NOT persisted. Opening the app tomorrow should show tomorrow, and "today" is
+    // the chosen place's today (1.1.9, PlaceDay), the date the home screen widgets show: with
+    // Sydney chosen on a phone in Oslo late in the evening it is already tomorrow in Sydney.
+    // With no place yet, the phone's own date.
     // Held as an epoch day rather than a LocalDate so that shifting a day is an
     // addition rather than an allocation on every arrow tap.
     //
@@ -131,8 +137,32 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
     // mode, so the activity is not recreated for any of them, and the only state
     // worth surviving an actual process death (the place and the mode) is written
     // to SharedPreferences as it changes and read back from there.
-    var dateEpochDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var dateEpochDay by remember {
+        mutableLongStateOf(PlaceDay.today(PlaceDay.zoneOf(settings.place?.zoneId)).toEpochDay())
+    }
     val date = LocalDate.ofEpochDay(dateEpochDay)
+
+    // A widget tap (MainActivity, SHOW_TODAY) brings the screen back to the city's today, also
+    // when the app was already open on another date. Zero is the value before any tap.
+    LaunchedEffect(showTodayRequests) {
+        if (showTodayRequests > 0) {
+            dateEpochDay = PlaceDay.today(PlaceDay.zoneOf(place?.zoneId)).toEpochDay()
+        }
+    }
+
+    // A new place: a screen that showed the old place's today moves to the new place's today, so
+    // it keeps agreeing with the widgets; a date picked by hand stays. Then the widgets redraw.
+    fun placeChanged(next: Place?) {
+        val shown = LocalDate.ofEpochDay(dateEpochDay)
+        dateEpochDay = PlaceDay.afterPlaceChange(
+            shown,
+            PlaceDay.zoneOf(place?.zoneId),
+            PlaceDay.zoneOf(next?.zoneId),
+        ).toEpochDay()
+        place = next
+        settings.place = next
+        SunWidgets.refreshAllAsync(context)
+    }
 
     var query by remember { mutableStateOf("") }
     var latText by remember {
@@ -140,6 +170,11 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
     }
     var lonText by remember {
         mutableStateOf(settings.place?.takeIf { !it.fromCatalogue }?.lonDeg?.toString() ?: "")
+    }
+    // The name of a place typed as coordinates (2.0.0): optional, prefilled like the coordinates,
+    // so opening this tab on a typed place and pressing the button again renames it.
+    var nameText by remember {
+        mutableStateOf(settings.place?.takeIf { !it.fromCatalogue }?.let { PlaceDisplay.givenName(it) } ?: "")
     }
     var coordinateError by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -187,8 +222,7 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
             zoneId = city.tz,
             fromCatalogue = true,
         )
-        place = next
-        settings.place = next
+        placeChanged(next)
         settings.mode = InputMode.CITY
         // Clearing the query closes the suggestion list, which is what the web
         // app's dropdown does on selection.
@@ -223,9 +257,11 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
                     lonDeg = lon,
                     zoneId = zone,
                     fromCatalogue = false,
+                    // Blank means no name; the same place with a new name is the rename.
+                    name = PlaceName.sanitise(nameText),
                 )
-                place = next
-                settings.place = next
+                nameText = next.name
+                placeChanged(next)
                 settings.mode = InputMode.COORDINATES
                 focusManager.clearFocus()
                 null
@@ -265,10 +301,7 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
                             suggestions = suggestions,
                             onSelect = ::selectCity,
                             selectedLabel = place?.takeIf { it.fromCatalogue }?.label,
-                            onClear = {
-                                place = null
-                                settings.place = null
-                            },
+                            onClear = { placeChanged(null) },
                         )
 
                         InputMode.COORDINATES -> CoordinateFields(
@@ -276,6 +309,8 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
                             lonText = lonText,
                             onLatChange = { latText = it; coordinateError = null },
                             onLonChange = { lonText = it; coordinateError = null },
+                            nameText = nameText,
+                            onNameChange = { nameText = PlaceName.typing(it) },
                             error = coordinateError,
                             onApply = ::applyCoordinates,
                         )
@@ -289,6 +324,7 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(8.dp))
                     DateField(
                         date = date,
+                        today = PlaceDay.today(PlaceDay.zoneOf(place?.zoneId)),
                         onShift = { days -> dateEpochDay += days },
                         onPick = { showDatePicker = true },
                     )
@@ -299,7 +335,7 @@ fun SunTimesScreen(settings: Settings, modifier: Modifier = Modifier) {
                 if (result == null) {
                     EmptyResults()
                 } else {
-                    Results(result = result, placeLabel = place?.label.orEmpty())
+                    Results(result = result, placeLabel = place?.let(PlaceDisplay::name).orEmpty())
                 }
 
                 Spacer(Modifier.height(40.dp))
@@ -395,12 +431,19 @@ private fun Results(result: SunTimesResult, placeLabel: String) {
     }
 }
 
+/** What the name does, as literally as the app does it (2.0.0). */
+internal const val NAME_HELP =
+    "Shown instead of Your coordinates in the app, on the widgets and in the alarms. " +
+        "Up to ${PlaceName.MAX_LENGTH} characters; leave empty for no name."
+
 @Composable
 private fun CoordinateFields(
     latText: String,
     lonText: String,
     onLatChange: (String) -> Unit,
     onLonChange: (String) -> Unit,
+    nameText: String,
+    onNameChange: (String) -> Unit,
     error: String?,
     onApply: () -> Unit,
 ) {
@@ -423,8 +466,8 @@ private fun CoordinateFields(
                 placeholder = "10.7522",
                 value = lonText,
                 onChange = onLonChange,
-                imeAction = ImeAction.Done,
-                onDone = onApply,
+                imeAction = ImeAction.Next,
+                onDone = {},
                 modifier = Modifier.weight(1f),
             )
         }
@@ -433,6 +476,15 @@ private fun CoordinateFields(
         Text(
             text = "North and east are positive, south and west negative. A decimal comma " +
                 "is understood as well as a decimal point.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Sun.TextMuted,
+        )
+
+        Spacer(Modifier.height(12.dp))
+        NameField(value = nameText, onChange = onNameChange, onDone = onApply)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = NAME_HELP,
             style = MaterialTheme.typography.bodySmall,
             color = Sun.TextMuted,
         )
@@ -509,9 +561,52 @@ private fun CoordinateField(
     }
 }
 
+/**
+ * The optional name of a place typed as coordinates (2.0.0). The field itself holds at most
+ * [PlaceName.MAX_LENGTH] characters (`PlaceName.typing`, applied by the caller as the user types),
+ * and the model sanitises it again when the place is stored.
+ */
+@Composable
+private fun NameField(
+    value: String,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionLabel("Name (optional)")
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            placeholder = { Text("For example Home", color = Sun.TextMuted) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Sun.TextPrimary,
+                unfocusedTextColor = Sun.TextPrimary,
+                focusedContainerColor = Sun.Surface,
+                unfocusedContainerColor = Sun.Surface,
+                focusedBorderColor = Sun.BorderActive,
+                unfocusedBorderColor = Sun.Border,
+                cursorColor = Sun.Gold,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 @Composable
 private fun DateField(
     date: LocalDate,
+    today: LocalDate,
     onShift: (Long) -> Unit,
     onPick: () -> Unit,
 ) {
@@ -538,7 +633,7 @@ private fun DateField(
                 color = Sun.TextPrimary,
             )
             Text(
-                text = if (date == LocalDate.now()) "Today" else "Tap to change",
+                text = if (date == today) "Today" else "Tap to change",
                 style = MaterialTheme.typography.bodySmall,
                 color = Sun.TextMuted,
             )
@@ -607,78 +702,17 @@ private fun DateDialog(
  * surfaces are required to share.
  * ------------------------------------------------------------------ */
 
-/** One place on one date, resolved into what the screen renders. */
-internal data class SunTimesResult(
-    val date: LocalDate,
-    val latDeg: Double,
-    val lonDeg: Double,
-    val zone: ZoneId,
-    val kind: DayKind,
-    val sunrise: Instant?,
-    val solarNoon: Instant?,
-    val sunset: Instant?,
-    /** Sunset minus sunrise in whole minutes, or null when either is absent. */
-    val dayLengthMinutes: Long?,
-)
-
-internal fun computeSunTimes(place: Place, date: LocalDate): SunTimesResult {
-    val times = SunCalc.times(date, place.latDeg, place.lonDeg)
-    val sunrise = times[SolarEvent.SUNRISE]
-    val sunset = times[SolarEvent.SUNSET]
-
-    // DayKindCalculator recomputes the same event table internally. That is a few
-    // microseconds of duplicated arithmetic, and it buys the guarantee that the
-    // classifier the web app shares stays the single authority on what a polar day
-    // is. Reimplementing the test here against the map above would be the exact
-    // drift its KDoc warns about.
-    val kind = DayKindCalculator.of(date, place.latDeg, place.lonDeg)
-
-    val dayLengthMinutes = if (sunrise != null && sunset != null) {
-        // app.js section 9.6: Math.round(ms / 60000), then split into hours and
-        // minutes. Rounding rather than truncating, so a 12h 29m 40s day reads as
-        // 12h 30m on both surfaces.
-        ((sunset.toEpochMilli() - sunrise.toEpochMilli()) / 60_000.0).roundToLong()
-    } else {
-        null
-    }
-
-    return SunTimesResult(
-        date = date,
-        latDeg = place.latDeg,
-        lonDeg = place.lonDeg,
-        zone = resolveZone(place.zoneId),
-        kind = kind,
-        sunrise = sunrise,
-        solarNoon = times[SolarEvent.SOLAR_NOON],
-        sunset = sunset,
-        dayLengthMinutes = dayLengthMinutes,
-    )
-}
-
-/**
- * Turns a stored IANA id into a zone, falling back to UTC.
- *
- * The fallback is not decoration. Zone ids are persisted across app versions and
- * the tzdb underneath them is not frozen: a link retired between releases would
- * otherwise throw on the way out of SharedPreferences and take the screen with
- * it. UTC is wrong but visible, and the timezone row says so.
- */
-internal fun resolveZone(id: String): ZoneId =
-    try {
-        ZoneId.of(id)
-    } catch (_: DateTimeException) {
-        ZoneOffset.UTC
-    }
-
 /**
  * "HH:mm:ss" in the SELECTED place's zone, never the device's.
  *
  * This is the whole point of carrying a zone with the place. Someone in Bergen
  * looking up Tokyo wants Tokyo's clock, and the instants the solar layer returns
  * are absolute, so the zone is the only thing that decides what they read as.
+ *
+ * A missing instant prints an en dash (U+2013), as the home screen widgets do (1.1.9).
  */
 internal fun formatClock(instant: Instant?, zone: ZoneId): String =
-    if (instant == null) "—" else CLOCK_FORMAT.format(instant.atZone(zone))
+    if (instant == null) "\u2013" else CLOCK_FORMAT.format(instant.atZone(zone))
 
 /** "Friday, 21 August 2026". British long form, as the rest of the product uses. */
 internal fun formatFullDate(date: LocalDate): String = DATE_FORMAT.format(date)

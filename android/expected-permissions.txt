@@ -17,6 +17,11 @@
 # name only. Attributes such as SCHEDULE_EXACT_ALARM's maxSdkVersion="32" are
 # therefore invisible here and live solely in AndroidManifest.xml.
 #
+# 2026-11-18 (2.0.0, code 11): FOREGROUND_SERVICE_SYSTEM_EXEMPTED replaced
+# FOREGROUND_SERVICE_MEDIA_PLAYBACK, in both editions. The ring service is a foreground
+# service of type systemExempted now, the type Android offers to apps that hold an
+# exact-alarm permission. The count stays nine.
+#
 # Add or remove an entry in the same commit that changes the manifest, never
 # before and never after, so the two can never drift apart unnoticed.
 #
@@ -33,7 +38,7 @@
 #                                   - never needed by an alarm clock
 
 android.permission.FOREGROUND_SERVICE
-android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
+android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED
 android.permission.POST_NOTIFICATIONS
 android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.SCHEDULE_EXACT_ALARM

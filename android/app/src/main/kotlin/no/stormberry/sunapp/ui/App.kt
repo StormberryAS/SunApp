@@ -14,6 +14,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import no.stormberry.sunapp.Edition
 import no.stormberry.sunapp.alarm.AlarmIntentHandoff
 import no.stormberry.sunapp.alarm.AlarmScheduling
 import no.stormberry.sunapp.data.Settings
@@ -62,14 +62,12 @@ import no.stormberry.sunapp.data.SharedPreferencesRuleFile
  * `getSharedPreferences` hits the filesystem on first call, and a composable recomposes far
  * more often than a preference file needs opening.
  *
- * ### The Google Play edition has no Alarms tab
+ * ### One app in both editions
  *
- * `Edition.ALARMS` is false there: the root shows the sun-times screen alone, with no tab bar,
- * no alarm store and no call into the alarm runtime. Every alarm line below sits behind that
- * constant, so R8 deletes it from the Play build and the alarm classes with it.
+ * Since 2.0.0 the Google Play edition has the Alarms tab too: the two editions are the same code.
  */
 @Composable
-fun SunApp(modifier: Modifier = Modifier) {
+fun SunApp(modifier: Modifier = Modifier, showTodayRequests: Int = 0) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
 
@@ -78,8 +76,15 @@ fun SunApp(modifier: Modifier = Modifier) {
     // the seed cannot be lost by the app opening on the wrong screen.
     var tab by remember {
         mutableStateOf(
-            if (Edition.ALARMS && AlarmIntentHandoff.pending(context)) SunTab.ALARMS else SunTab.SUN_TIMES,
+            if (AlarmIntentHandoff.pending(context)) SunTab.ALARMS else SunTab.SUN_TIMES,
         )
+    }
+
+    // A widget tap (SHOW_TODAY, 1.1.9) shows the Sun times tab, also when the app was open on the
+    // Alarms tab; SunTimesScreen resets its date to the city's today for the same count. A cold
+    // start from the widget keeps the rule above (Alarms while an AlarmClock note is pending).
+    LaunchedEffect(showTodayRequests) {
+        if (showTodayRequests > 0) tab = SunTab.SUN_TIMES
     }
 
     // Read once, at the first composition. The dialog's own dismissal is what writes the
@@ -93,18 +98,15 @@ fun SunApp(modifier: Modifier = Modifier) {
         when (tab) {
             SunTab.SUN_TIMES -> SunTimesScreen(
                 settings = settings,
+                showTodayRequests = showTodayRequests,
                 modifier = Modifier.weight(1f),
             )
 
-            SunTab.ALARMS -> if (Edition.ALARMS) {
-                AlarmsTab(settings = settings, modifier = Modifier.weight(1f))
-            }
+            SunTab.ALARMS -> AlarmsTab(settings = settings, modifier = Modifier.weight(1f))
         }
 
-        if (Edition.ALARMS) {
-            HorizontalDivider(color = Sun.Border)
-            SunTabBar(tab = tab, onSelect = { tab = it })
-        }
+        HorizontalDivider(color = Sun.Border)
+        SunTabBar(tab = tab, onSelect = { tab = it })
 
         // A dialog composes into its own window and emits no node into this Column, so it
         // sits here for readability rather than for layout. It is the last child because it
@@ -118,11 +120,7 @@ fun SunApp(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The Alarms tab, with the collaborators only it needs. A function of its own so that an edition
- * without alarms never builds the rule store or reaches the alarm runtime: the call to it is the
- * only reference, and it sits behind `Edition.ALARMS`.
- */
+/** The Alarms tab, with the collaborators only it needs: the rule store and the alarm runtime. */
 @Composable
 private fun AlarmsTab(settings: Settings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -137,7 +135,7 @@ private fun AlarmsTab(settings: Settings, modifier: Modifier = Modifier) {
     )
 }
 
-/** The two things SunApp does (the Google Play edition does only the first). */
+/** The two things SunApp does. */
 enum class SunTab { SUN_TIMES, ALARMS }
 
 @Composable

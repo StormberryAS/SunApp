@@ -5,7 +5,62 @@ Every released version of SunApp for Android, newest first. Each release's store
 here. The APKs, their `.sha256` files and their build provenance attestations are on the
 [releases page](https://github.com/StormberryAS/SunApp/releases).
 
-## 1.1.8 (versionCode 10)
+## 2.0.0 (versionCode 11)
+
+This is the last update of SunApp for Android. Twinlit puts sun and moon times and alarms in one app, and
+it is available on Zapstore and Google Play: [twinlit.stormberry.as](https://twinlit.stormberry.as).
+This release also brings home screen widgets, and the alarms on Google Play. It was planned as 1.1.9 and is
+numbered 2.0.0; its versionCode is the next one, 11 (1011 on Google Play).
+
+- **The footer has one new line:** "This is the last update of SunApp. Twinlit puts sun and moon times and
+  alarms in one app: twinlit.stormberry.as". The address is a link to https://twinlit.stormberry.as.
+
+- **The Google Play edition now has the alarms too,** so both editions are the same app: the same
+  screens, the same nine permissions and the same code. They differ only in the package name
+  (`no.stormberry.sunapp.play` on Play), the signing key and the versionCode (1011 on Play). Versions
+  1.1.7 and 1.1.8 on Play had no alarms and no permission.
+- **The alarm runs as an alarm service, not a media service,** in both editions. Android lists one
+  permission under a new name, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` instead of
+  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; the app still asks for nine permissions, and the alarm sounds as
+  before.
+- **Home screen widgets, in three sizes, in both editions:** "Next sun event" (2x1), "Sun times" (3x1)
+  and "Sun times and twilight" (4x2). They need no permission and no internet access, show only the
+  city name of the saved place on a see-through panel, count down to the next sunrise or sunset, and
+  open SunApp on the city's today when tapped. On Android 9 to 11 they never tick: they show the time
+  of the next sunrise or sunset instead of a countdown, so a stalled widget cannot show a wrong
+  countdown. A place you typed as coordinates is shown as "Your coordinates", never as numbers.
+  Nothing from the widgets is backed up.
+- **The notice at first start opens once more after this update,** because Google Play users have not
+  yet read its point on alarms. Zapstore users see it once more too.
+- **Alarms never show a place you typed as coordinates as numbers:** it is called "Your coordinates" in
+  the alarm list, the editor, the alarm notification, the ring screen and the alarm's name, as on the
+  widgets; a catalogue city keeps its name. This also holds for alarms saved by earlier versions.
+- **A place typed as coordinates can now have its own name,** shown in the app, the widgets and the alarms.
+- **A name SunApp made for an alarm now follows its event in the editor:** change the event, the timing or
+  the place of an alarm named "At sunrise, Oslo" and its name changes with it, as for a new alarm. A name
+  you typed never changes. Version 1.1.8 kept the old name.
+- **Sun times:** a missing time is shown as an en dash. The Sun times screen starts on the city's today.
+
+Tests and build
+- The Play edition's alarm switch is gone: the manifest overlay `src/edition-play/AndroidManifest.xml`,
+  `Edition.ALARMS` and every branch on it, and the two Play footer lines. `-PplayBuild=true` now changes
+  only the application ID, the signing, the versionCode, the release guards and the archive name, and the
+  lint check for notification permission is no longer switched off for Play.
+- `EditionTest` is now `ManifestTest`: it fails if an overlay, an edition source set, a BuildConfig field
+  or a product flavour comes back, or if any app source reads an edition switch, and it pins the nine
+  alarm permissions, `SCHEDULE_EXACT_ALARM` up to Android 12L, the systemExempted ring service, the five
+  alarm components and the widget rules. `ForegroundServiceTypeTest` pins the new service type in the
+  manifest, the code, the permission list and the README. `FirstRunNoticeTest` pins notice version 2. The
+  Play footer test is gone.
+- `LastUpdateNoticeTest` pins the new footer line and its link: it names Twinlit, gives no date and
+  promises nothing beyond sun and moon times and alarms in one app.
+- `android/tools/check-play-bundle.sh` is inverted: a Play bundle must declare the permissions of
+  `expected-permissions.txt`, carry the five alarm components, the four widget receivers and the alarm and
+  widget classes, run `AlarmService` as systemExempted, and have one signer that is not the release key
+  (the upload certificate by default). Its `--manifest` mode checks a merged manifest and needs no upload
+  key; the release workflow runs it on the Play edition's merged manifest for every release.
+
+## 1.1.8 (versionCode 10), 31 October 2026
 
 The Sun times screen now ends as the website does, with the Stormberry Labs carousel above the
 footer. How SunApp works does not change: still nine install-time permissions for the alarm, none

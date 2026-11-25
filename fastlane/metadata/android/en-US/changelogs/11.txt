@@ -1,0 +1,4 @@
+2.0.0 is the last update of SunApp. Twinlit, on Zapstore and Google Play, puts sun and moon times and alarms in one app. It adds home screen widgets, which need no permission. The Google Play edition now has the alarms too, so both editions are the same app. The alarm service now lists one permission under a new name; the app still asks for nine.
+
+Twinlit: https://twinlit.stormberry.as
+Release log: https://github.com/StormberryAS/SunApp/blob/main/CHANGELOG.md

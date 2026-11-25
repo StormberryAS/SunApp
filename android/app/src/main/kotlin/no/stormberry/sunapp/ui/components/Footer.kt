@@ -41,7 +41,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import no.stormberry.sunapp.Edition
 import no.stormberry.sunapp.R
 import no.stormberry.sunapp.ui.Sun
 
@@ -54,11 +53,11 @@ import no.stormberry.sunapp.ui.Sun
  * footer, except Privacy and Disclaimer, which stay what this app has always opened, and
  * the five addresses of the credit sentence.
  *
- * ### Two lines differ in the Google Play edition
+ * ### The same footer in both editions
  *
- * That edition has no alarms and declares no permissions, so its privacy line and permission
- * line say what is true of it ([FooterLines]). Nothing is added. The sovereign edition's footer
- * is exactly what it was.
+ * Since 2.0.0 the Google Play edition has the alarms and the same nine permissions, so its
+ * privacy line and permission line are the sovereign ones ([FooterLines]). Until 1.1.8 it showed
+ * two lines of its own ("No permissions").
  *
  * ### No INTERNET permission, still
  *
@@ -123,7 +122,7 @@ fun AppFooter(modifier: Modifier = Modifier) {
                     SocialRow(open)
 
                     Text(
-                        text = if (Edition.ALARMS) FooterLines.PRIVACY_ALARMS else FooterLines.PRIVACY_PLAY,
+                        text = FooterLines.PRIVACY_LINE,
                         color = Sun.TextSecondary,
                         fontSize = 14.4.sp,
                         lineHeight = 23.sp,
@@ -132,9 +131,19 @@ fun AppFooter(modifier: Modifier = Modifier) {
                     )
 
                     Text(
-                        text = if (Edition.ALARMS) FooterLines.PERMISSIONS_ALARMS else FooterLines.PERMISSIONS_PLAY,
+                        text = FooterLines.PERMISSIONS_LINE,
                         color = Sun.TextSecondary,
                         // 13.6 sp, as the legal lines: at 14.4 sp the last word wrapped alone.
+                        fontSize = 13.6.sp,
+                        lineHeight = 21.8.sp,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    // 2.0.0, SunApp's last release: one line, in both editions, and the address of
+                    // Twinlit as a link (LastUpdate.kt).
+                    Text(
+                        text = lastUpdateLine(open),
+                        color = Sun.TextSecondary,
                         fontSize = 13.6.sp,
                         lineHeight = 21.8.sp,
                         textAlign = TextAlign.Center,
@@ -159,17 +168,15 @@ fun AppFooter(modifier: Modifier = Modifier) {
 }
 
 /**
- * The privacy and permission lines of the two editions. The sovereign edition has alarms and
- * declares nine permissions for them; the Google Play edition has neither, and its lines say so.
- * The website words these two lines for itself (a page has no device and no permissions), which
- * `FooterTest` pins against `index.html`; the Play wording is the sovereign wording with the
- * alarm part taken out, and every other footer line is the same in both editions.
+ * The privacy and permission lines of the app. Both editions have the alarms and declare the same
+ * nine permissions for them (since 2.0.0; until 1.1.8 the Google Play edition had neither and said
+ * "No permissions"), so both editions show the same two lines. The website words these two lines
+ * for itself (a page has no device and no permissions), which `FooterTest` pins against
+ * `index.html`; every other footer line is the same on the page and in the app.
  */
 internal object FooterLines {
-    const val PRIVACY_ALARMS = "Your places and alarms never leave this device. Disconnect and try it."
-    const val PRIVACY_PLAY = "Your places never leave this device. Disconnect and try it."
-    const val PERMISSIONS_ALARMS = "Alarm permissions only. No internet. No tracking."
-    const val PERMISSIONS_PLAY = "No permissions. No internet. No tracking."
+    const val PRIVACY_LINE = "Your places and alarms never leave this device. Disconnect and try it."
+    const val PERMISSIONS_LINE = "Alarm permissions only. No internet. No tracking."
 }
 
 /** The date of the bundled city catalogue (data/cities.tsv), as the footer states it. */

@@ -40,8 +40,13 @@ object Sun {
     val TextPrimary = Color(0xFFF0F4FF)
     /** --text-secondary */
     val TextSecondary = Color(0xFF8A9BCA)
-    /** --text-muted */
-    val TextMuted = Color(0xFF4A5580)
+    /**
+     * --text-muted, lightened for 2.0.0: the web's #4A5580 is 2.5 to 1 on a card, and this colour
+     * carries the place line of an alarm (now the user's own name for the place), the help texts
+     * and the hints. #7C8BBC keeps the hue (227 degrees) and is at least 4.5 to 1 (WCAG AA for
+     * normal text) on every surface the app draws it on: AlarmColorsTest.
+     */
+    val TextMuted = Color(0xFF7C8BBC)
 
     /** --accent-gold, the sunrise/sunset accent */
     val Gold = Color(0xFFFFD700)
