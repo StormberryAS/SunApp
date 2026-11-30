@@ -317,7 +317,7 @@ function renderResults({ lat, lon, tz, tzAbbr, dateStr, sunriseStr, noonStr, sun
         els.resSunrise.className = 'sun-time-value mono';
         els.resSunset.className = 'sun-time-value mono';
     }
-    els.resNoon.textContent = noonStr || '—';
+    els.resNoon.textContent = noonStr || '–';
     els.resNoon.className = 'sun-time-value mono';
     if (dayLengthStr) {
         els.resDayLength.textContent = dayLengthStr;

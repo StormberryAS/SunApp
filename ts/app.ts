@@ -566,8 +566,8 @@ function renderResults({
   }
 
   // Solar noon is always available (even in polar conditions).
-  // The fallback below is a visible string and stays exactly as 1.1.3 shipped it (decision D-9).
-  els.resNoon.textContent = noonStr || '—';
+  // A missing time shows an en dash, as in the Android app (decision D2, 30 November 2026).
+  els.resNoon.textContent = noonStr || '–';
   els.resNoon.className = 'sun-time-value mono';
 
   // Day length bar
