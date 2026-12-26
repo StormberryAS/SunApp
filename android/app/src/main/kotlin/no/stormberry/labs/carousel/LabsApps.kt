@@ -38,7 +38,6 @@ enum class LabsApp(val slug: String, val title: String, val url: String) {
     STAR_MAP("star", "StarMap", "https://star.stormberry.as"),
     TIDE_TRACKER("tide", "TideTracker", "https://tide.stormberry.as"),
     ASTRO_QUIZ("astro", "AstroQuiz", "https://astro.stormberry.as"),
-    CHEAP_BEER("beer", "CheapBeer", "https://beer.stormberry.as"),
     SOLAR_FLARE("flare", "SolarFlare", "https://flare.stormberry.as"),
     METEOR_WATCH("meteor", "MeteorWatch", "https://meteor.stormberry.as"),
     NIGHT_MODE_SCHEDULER("nightmode", "NightModeScheduler", "https://nightmode.stormberry.as"),

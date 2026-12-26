@@ -17,7 +17,6 @@ const ASSETS = [
     './favicon.svg',
     './disclaimer.html',
     './switcher-icons/astro.svg',
-    './switcher-icons/beer.svg',
     './switcher-icons/check.svg',
     './switcher-icons/eclipse.svg',
     './switcher-icons/eco.svg',

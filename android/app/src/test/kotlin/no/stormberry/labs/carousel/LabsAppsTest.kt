@@ -11,7 +11,7 @@ class LabsAppsTest {
     private val canonical = listOf(
         "MetadataScrubber", "CheckLink", "UsernameGenerator", "Twinlit", "GDPRLetterBuilder",
         "SunApp", "MoonApp", "EclipseTracker", "ServiceScheduler", "PhotoTimer", "LunarGarden",
-        "PlanetPulse", "StarMap", "TideTracker", "AstroQuiz", "CheapBeer", "SolarFlare",
+        "PlanetPulse", "StarMap", "TideTracker", "AstroQuiz", "SolarFlare",
         "MeteorWatch", "NightModeScheduler", "WeatherWhisper", "EcoCompass",
     )
 
@@ -22,7 +22,7 @@ class LabsAppsTest {
     @Test fun everyCarouselStartsWithLabsAndEndsWithItsOwnApp() {
         for (current in LabsApp.CANONICAL) {
             val cards = LabsApp.cardsFor(current)
-            assertEquals(22, cards.size)
+            assertEquals(21, cards.size)
             assertEquals(LabsApp.LABS, cards.first())
             assertEquals(current, cards.last())
             assertEquals("each app once", cards.toSet().size, cards.size)
